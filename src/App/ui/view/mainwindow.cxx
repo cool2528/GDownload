@@ -1,4 +1,4 @@
-#include "mainwindow.h"
+﻿#include "mainwindow.h"
 #include <QApplication>
 #include <QFontDatabase>
 #include <QQmlContext>
@@ -82,7 +82,7 @@ namespace gd {
 			headers["User-Agent"]	= "GDownloader-Update-Client";
 			headers["Authorization"] =
 				"Bearer ***REMOVED***";
-			headers["X-GitHub-Api-Version"] = "2022-11-28";
+			headers["X-GitHub-Api-Version"] = "2022-11-28"; //
 			headers["Accept"]				= "application/vnd.github.v3+json";
 			gdl::update::UpdateManager::Instance().SetRequestHeaders(headers);
 #elif defined(__linux__)
