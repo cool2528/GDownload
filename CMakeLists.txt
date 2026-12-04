@@ -139,6 +139,12 @@ if(UNIX AND NOT APPLE)
     # 如果是Linux 系统使用 appimageupdate 更新 appimage
     set(BUILD_LIBAPPIMAGEUPDATE_ONLY ON CACHE BOOL "Only build libappimageupdate" FORCE)
     set(USE_SYSTEM_LIBAPPIMAGE ON CACHE BOOL "Use system libappimage" FORCE)
+    # AppImageUpdate 仍声明 CMake 3.2。CMake 4 已移除低于 3.5 的策略兼容，
+    # 为第三方子项目补上策略下限，并保留用户指定的更高版本。
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.0 AND
+       (NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM OR CMAKE_POLICY_VERSION_MINIMUM VERSION_LESS 3.5))
+        set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+    endif()
     add_subdirectory(lib/AppImageUpdate)
     # 恢复可见性设置
     set(CMAKE_CXX_VISIBILITY_PRESET ${SAVED_CXX_VISIBILITY_PRESET})
