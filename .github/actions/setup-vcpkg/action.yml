@@ -1,0 +1,110 @@
+name: Setup vcpkg with binary cache
+description: Install pinned vcpkg dependencies and share toolchain-aware caches across CI jobs
+
+inputs:
+  triplet:
+    description: Target vcpkg triplet
+    required: true
+  revision:
+    description: Pinned vcpkg checkout, shared by cache warming, releases and tests
+    # 与最后一次成功的预热使用相同版本，避免自动跟随上游 latest release。
+    default: 9eec002df1cd109f8f104cd966a763daf9751489
+
+outputs:
+  vcpkg-cmake-config:
+    description: CMake arguments for the installed vcpkg toolchain
+    value: ${{ steps.cmake-config.outputs.value }}
+
+runs:
+  using: composite
+  steps:
+    - name: Initialize vcpkg cache
+      id: cache-config
+      shell: bash
+      env:
+        VCPKG_REVISION: ${{ inputs.revision }}
+      run: |
+        set -euo pipefail
+        mkdir -p "${GITHUB_WORKSPACE}/vcpkg_cache"
+        {
+          echo "VCPKG_ROOT=${GITHUB_WORKSPACE}/vcpkg"
+          echo "VCPKG_BINARY_SOURCES=clear;files,${GITHUB_WORKSPACE}/vcpkg_cache,readwrite"
+          echo "VCPKG_MAX_CONCURRENCY=4"
+          echo "VCPKG_DISABLE_METRICS=1"
+        } >> "${GITHUB_ENV}"
+        # runner 镜像更新会改变编译器/SDK/CMake 和包 ABI。不能只按 manifest
+        # 使用不可变缓存键，否则新编译的包永远存不进旧键，次次都要冷编。
+        fingerprint=$(
+          {
+            printf '%s\n' "${ImageOS:-${RUNNER_OS}}" "${ImageVersion:-unknown}" \
+              "${RUNNER_ARCH}" "${QTDIR}" "${VCPKG_REVISION}"
+            cmake --version
+          } | git hash-object --stdin
+        )
+        echo "fingerprint=${fingerprint}" >> "${GITHUB_OUTPUT}"
+
+    - name: Restore vcpkg binary cache
+      id: binary-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ github.workspace }}/vcpkg_cache
+        key: vcpkg-v2-${{ inputs.triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'custom-triplets/**', 'vcpkg-ports/**', '.github/actions/setup-vcpkg/**') }}-${{ steps.cache-config.outputs.fingerprint }}
+        restore-keys: |
+          vcpkg-v2-${{ inputs.triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'custom-triplets/**', 'vcpkg-ports/**', '.github/actions/setup-vcpkg/**') }}-
+          vcpkg-v2-${{ inputs.triplet }}-
+          vcpkg-${{ inputs.triplet }}-
+
+    - name: Checkout pinned vcpkg
+      uses: actions/checkout@v4
+      with:
+        repository: microsoft/vcpkg
+        ref: ${{ inputs.revision }}
+        path: vcpkg
+
+    - name: Bootstrap vcpkg (Unix)
+      if: runner.os != 'Windows'
+      shell: bash
+      working-directory: ${{ github.workspace }}/vcpkg
+      run: ./bootstrap-vcpkg.sh -disableMetrics
+
+    - name: Bootstrap vcpkg (Windows)
+      if: runner.os == 'Windows'
+      shell: cmd
+      working-directory: ${{ github.workspace }}/vcpkg
+      run: bootstrap-vcpkg.bat -disableMetrics
+
+    - name: Install vcpkg dependencies (Unix)
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        "${VCPKG_ROOT}/vcpkg" install --triplet "${{ inputs.triplet }}" \
+          --overlay-triplets="${GITHUB_WORKSPACE}/custom-triplets" \
+          --overlay-ports="${GITHUB_WORKSPACE}/vcpkg-ports" \
+          --x-manifest-root="${GITHUB_WORKSPACE}" \
+          --x-install-root="${VCPKG_ROOT}/installed"
+
+    - name: Install vcpkg dependencies (Windows)
+      if: runner.os == 'Windows'
+      shell: cmd
+      run: >-
+        "%VCPKG_ROOT%/vcpkg.exe" install --triplet "${{ inputs.triplet }}"
+        --overlay-triplets="%GITHUB_WORKSPACE%/custom-triplets"
+        --overlay-ports="%GITHUB_WORKSPACE%/vcpkg-ports"
+        --x-manifest-root="%GITHUB_WORKSPACE%"
+        --x-install-root="%VCPKG_ROOT%/installed"
+
+    # 只在依赖完整安装后保存，避免失败时用半成品占住不可变的缓存键。
+    # 保存发生在项目编译前，因此后续编译/测试失败也不会丢失已完成的依赖。
+    - name: Save vcpkg binary cache
+      if: success() && steps.binary-cache.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ github.workspace }}/vcpkg_cache
+        key: ${{ steps.binary-cache.outputs.cache-primary-key }}
+
+    - name: Export CMake arguments
+      id: cmake-config
+      shell: bash
+      run: |
+        echo "value=-DCMAKE_TOOLCHAIN_FILE=${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=${{ inputs.triplet }} -DVCPKG_MANIFEST_MODE=OFF" >> "${GITHUB_OUTPUT}"
