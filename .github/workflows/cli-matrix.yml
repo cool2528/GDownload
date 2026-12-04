@@ -194,7 +194,8 @@ jobs:
         # - 避免 vcpkg 在多架构模式下的构建失败问题
         include:
           - target: linux
-            os: ubuntu-latest
+            # 固定发行版以保持 AppImage 的工具链和 glibc 基线稳定。
+            os: ubuntu-24.04
             qt_version: 6.10.1
             qt_arch: linux_gcc_64
             vcpkg_triplet: x64-linux-release
