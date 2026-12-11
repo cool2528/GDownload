@@ -1,5 +1,5 @@
-name: 🐛 Bug 反馈
-description: 报告崩溃、下载失败、界面异常等问题
+name: 🐛 Bug report
+description: Report a crash, failed download, UI issue, or other problem
 title: "[Bug] "
 labels: ["bug"]
 assignees: ["cool2528"]
@@ -7,62 +7,62 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈！为便于快速定位，请尽量填全以下信息。
-        **隐私提示**：粘贴日志或截图前，请删除 Cookie、Token、密码、携带凭证的下载链接、邮箱、完整配置文件等敏感内容。
+        Thanks for reporting! Please fill in as much as possible so the issue can be located quickly.
+        **Privacy note**: before pasting logs or screenshots, remove cookies, tokens, passwords, signed download URLs, email addresses, full config files, and other sensitive data.
   - type: dropdown
     id: platform
     attributes:
-      label: 操作系统
+      label: Operating system
       options:
         - Windows
         - macOS
         - Linux
-        - 其他
+        - Other
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: 应用版本
-      description: GDownload 的版本号（请同时确认是最新版仍能复现，还是旧版本问题）。
-      placeholder: "例如 v2.2.2"
+      label: App version
+      description: The GDownload version (please also note whether it still reproduces on the latest version).
+      placeholder: "e.g. v2.2.2"
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 复现步骤
-      description: 按顺序写清操作路径，便于维护者复现。
+      label: Steps to reproduce
+      description: Describe the exact operations in order so the maintainer can reproduce it.
       placeholder: |
-        1. 打开……
-        2. 点击/输入……
-        3. 出现……
+        1. Open …
+        2. Click / enter …
+        3. Observe …
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: 期望结果
-      placeholder: 本应发生什么
+      label: Expected behavior
+      placeholder: What should have happened
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: 实际结果
-      placeholder: 实际发生了什么（报错文案请原文粘贴，并已脱敏）
+      label: Actual behavior
+      placeholder: What actually happened (paste error messages verbatim, with sensitive data removed)
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: 日志与截图
-      description: 日志一般位于应用数据目录下 `gdownload/logs/gdownload.log`（也可从界面打开引擎诊断日志）。只需粘贴与问题相关的片段并脱敏，不要粘贴完整 Cookie/配置文件。
-      placeholder: （粘贴脱敏后的关键日志片段或截图）
+      label: Logs and screenshots
+      description: The log is usually under the app data directory at `gdownload/logs/gdownload.log` (the engine diagnostic log can also be opened from the UI). Paste only the relevant snippet with sensitive data removed — do not paste full cookies or config files.
+      placeholder: (paste the redacted, relevant log snippet or screenshots)
   - type: checkboxes
     id: confirm
     attributes:
-      label: 提交前确认
+      label: Before submitting
       options:
-        - label: 已确认使用最新版本仍可复现
-        - label: 已搜索现有 Issues，确认没有重复问题
+        - label: I confirm this still reproduces on the latest version
+        - label: I searched existing issues and found no duplicate

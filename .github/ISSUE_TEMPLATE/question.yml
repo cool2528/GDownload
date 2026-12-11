@@ -1,5 +1,5 @@
-name: ❓ 使用咨询
-description: 设置、插件、下载失败原因等使用问题（非 Bug）
+name: ❓ Question
+description: Usage question (not a bug) about settings, plugins, failed downloads, etc.
 title: "[Question] "
 labels: ["question"]
 assignees: ["cool2528"]
@@ -7,31 +7,31 @@ body:
   - type: dropdown
     id: platform
     attributes:
-      label: 操作系统
+      label: Operating system
       options:
         - Windows
         - macOS
         - Linux
-        - 其他
+        - Other
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: 应用版本
-      placeholder: "例如 v2.2.2"
+      label: App version
+      placeholder: "e.g. v2.2.2"
     validations:
       required: true
   - type: textarea
     id: question
     attributes:
-      label: 问题描述
-      description: 遇到的问题、期望的操作结果；与下载直接相关的请注明任务类型（HTTP/BT/eD2k/网盘插件等），任何链接请脱敏后粘贴。
-      placeholder: （粘贴脱敏后的问题说明）
+      label: Your question
+      description: The problem and the result you expected; for download-related questions, state the task type (HTTP/BT/eD2k/netdisk plugin, etc.). Redact any links before pasting.
+      placeholder: (paste your question with sensitive data removed)
     validations:
       required: true
   - type: textarea
     id: tried
     attributes:
-      label: 已尝试的方法
-      placeholder: 例如：已检查过的设置项、已重启应用/升级版本等。
+      label: What you have tried
+      placeholder: "e.g. settings checked, app restarted, updated to the latest version…"

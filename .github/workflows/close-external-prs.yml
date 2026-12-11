@@ -1,7 +1,9 @@
 name: Close external pull requests
 
-# 本仓库不接受外部 PR：非 OWNER/MEMBER/COLLABORATOR 提交的 PR 自动关闭并引导至 Issue。
-# pull_request_target 在目标仓库上下文运行；此处不检出 PR 代码，仅用 gh 关闭。
+# External PRs are not accepted: PRs from users who are not OWNER/MEMBER/COLLABORATOR
+# are closed automatically with guidance to use Issues instead.
+# pull_request_target runs in the base-repo context; this workflow never checks out
+# PR code and only closes the PR via gh.
 on:
   pull_request_target:
     types: [opened]
@@ -19,4 +21,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.number }}
         run: |
-          gh pr close "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --comment "感谢关注！本仓库不接受外部 Pull Request，维护者会统一规划与提交改动，因此这个 PR 将被自动关闭——请勿重复提交。你的想法欢迎改通过 Issue 模板提出讨论；如需自用修改，请 fork 本仓库自行修改。/ Thank you for your interest! This repository does not accept external pull requests, so this PR is closed automatically — please do not resubmit it. Feel free to open an Issue with the templates to discuss your idea, or fork the repository for your own use."
+          gh pr close "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --comment "Thank you for your interest! This repository does not accept external pull requests (all changes are planned and submitted by the maintainer), so this PR is closed automatically — please do not resubmit it. Feel free to open an Issue using the templates to discuss your idea, or fork the repository for your own use."
