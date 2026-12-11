@@ -20,6 +20,8 @@ class TrackerSyncGate {
     return true;
   }
   void BeginStopping() { stopping_.store(true); }
+  // 引擎重启时复位停止闩锁（调用方需已通过 BeginStoppingAndTakeFuture 等待在途任务结束）
+  void Reset() { std::lock_guard lock(mutex_); stopping_.store(false); }
   std::future<void> BeginStoppingAndTakeFuture() { stopping_.store(true); return TakeFuture(); }
   std::future<void> TakeFuture() { std::lock_guard lock(mutex_); return std::move(future_); }
   bool IsRunning() const { return running_.load(); }

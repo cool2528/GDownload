@@ -156,6 +156,11 @@ namespace gdl {
 			// onSend/onWrite/asyncWrite 均在 ws strand 上执行（send 通过 post 投递），
 			// message_queue_/write_in_flight_ 为 strand 独占，无需加锁。
 			void onSend(const std::string& message) {
+				// 流已关闭则直接走错误/重连路径，不要把消息排进死队列后静默丢弃
+				if (!ws_.is_open()) {
+					handleError("send on closed websocket");
+					return;
+				}
 				message_queue_.push(message);
 
 				// 用显式在途标记替代"队列大小即在途"约定，避免写错误后永久死锁（E1）
@@ -224,10 +229,14 @@ namespace gdl {
 			}
 
 			void reconnect() {
-				if (!ws_.is_open()) {
-					resolver_.async_resolve(host_, port_,
-						beast::bind_front_handler(&WebSocketClient::onResolve, shared_from_this()));
+				// ws_ 仍 open 但逻辑未连接（握手/写入失败后 Beast 流可能仍处于 open）：
+				// 先同步关流再重新解析，否则本次重连为空转且不再排下一次尝试，永久断连。
+				if (ws_.is_open()) {
+					beast::error_code ignored;
+					ws_.close(websocket::close_code::normal, ignored);
 				}
+				resolver_.async_resolve(host_, port_,
+										beast::bind_front_handler(&WebSocketClient::onResolve, shared_from_this()));
 			}
 
 		   private:

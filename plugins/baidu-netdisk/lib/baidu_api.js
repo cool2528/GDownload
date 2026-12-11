@@ -280,17 +280,12 @@ export class BaiduApi {
         }
         await this.reportUserBehavior(realUrl);
 
-        resp = await gdl.http.get(PAN_HOST + "/share/list", {
-            params: {
-                web: "1", app_id: APP_ID, desc: "1", showempty: "0", page: "1", num: "100",
-                order: "time", shorturl: surl, root: "1", view_mode: "1", channel: "chunlei",
-                bdstoken: this.bdsToken, logid: this.logId, clienttype: "0",
-                "dp-logid": new DpLogId().getDpLogId(),
-            },
-            headers: { "User-Agent": UA_WEB, "Referer": realUrl },
-        });
-        if (resp.status !== 200) return null;
-        return this.parseFileList(resp.text());
+        return this.listShareAll({
+            web: "1", app_id: APP_ID, desc: "1", showempty: "0", num: "100",
+            order: "time", shorturl: surl, root: "1", view_mode: "1", channel: "chunlei",
+            bdstoken: this.bdsToken, logid: this.logId, clienttype: "0",
+            "dp-logid": new DpLogId().getDpLogId(),
+        }, realUrl);
     }
 
     // ---- 对外主流程 ----
@@ -376,19 +371,36 @@ export class BaiduApi {
         return list;
     }
 
+    // /share/list 分页拉全（此前固定 page=1&num=100，超过 100 个文件被静默丢弃）；
+    // 每页不足 num 条即最后一页，上限 100 页防异常分页死循环。任一页请求成功即视为成功，
+    // 后续页失败时返回已收集的部分（与其它插件 listDir 的部分返回语义一致）。
+    async listShareAll(params, realUrl) {
+        const out = [];
+        let saw_success = false;
+        for (let page = 1; page <= 100; page++) {
+            const resp = await gdl.http.get(PAN_HOST + "/share/list", {
+                params: { ...params, page: String(page) },
+                headers: { "User-Agent": UA_WEB, "Referer": realUrl },
+            });
+            if (resp.status !== 200) break;
+            const files = this.parseFileList(resp.text());
+            if (!files) break;
+            saw_success = true;
+            if (files.length === 0) break;
+            out.push(...files);
+            if (files.length < 100) break;
+        }
+        return saw_success ? out : null;
+    }
+
     async getShareHomeDirectoryFileList() {
         const realUrl = "https://pan.baidu.com/s/1" + this.surl;
-        const resp = await gdl.http.get(PAN_HOST + "/share/list", {
-            params: {
-                web: "1", app_id: APP_ID, desc: "1", showempty: "0", page: "1", num: "100",
-                order: "time", shorturl: this.surl, root: "1", view_mode: "1", channel: "chunlei",
-                bdstoken: this.bdsToken, logid: this.logId, clienttype: "0",
-                "dp-logid": new DpLogId().getDpLogId(),
-            },
-            headers: { "User-Agent": UA_WEB, "Referer": realUrl },
-        });
-        if (resp.status !== 200) return null;
-        const list = this.parseFileList(resp.text());
+        const list = await this.listShareAll({
+            web: "1", app_id: APP_ID, desc: "1", showempty: "0", num: "100",
+            order: "time", shorturl: this.surl, root: "1", view_mode: "1", channel: "chunlei",
+            bdstoken: this.bdsToken, logid: this.logId, clienttype: "0",
+            "dp-logid": new DpLogId().getDpLogId(),
+        }, realUrl);
         if (!list) return null;
         for (const file of list) {
             file.path = gdl.utils.urlDecode(this.rootPath) + "/" + file.name;
@@ -402,18 +414,13 @@ export class BaiduApi {
         }
         const surlPath = this.surl.startsWith("1") ? this.surl : "1" + this.surl;
         const realUrl = PAN_HOST + "/s/" + surlPath;
-        const resp = await gdl.http.get(PAN_HOST + "/share/list", {
-            params: {
-                is_from_web: "true", sekey: gdl.utils.urlDecode(this.randsk), uk: this.uk,
-                shareid: this.shareId, order: "other", desc: "1", showempty: "0", view_mode: "1",
-                web: "1", page: "1", num: "100", dir: info.path, t: generateRandomFloat(),
-                channel: "chunlei", app_id: APP_ID, bdstoken: this.bdsToken, logid: this.logId,
-                clienttype: "0", "dp-logid": new DpLogId().getDpLogId(),
-            },
-            headers: { "User-Agent": UA_WEB, "Referer": realUrl },
-        });
-        if (resp.status !== 200) return null;
-        return this.parseFileList(resp.text());
+        return this.listShareAll({
+            is_from_web: "true", sekey: gdl.utils.urlDecode(this.randsk), uk: this.uk,
+            shareid: this.shareId, order: "other", desc: "1", showempty: "0", view_mode: "1",
+            web: "1", num: "100", dir: info.path, t: generateRandomFloat(),
+            channel: "chunlei", app_id: APP_ID, bdstoken: this.bdsToken, logid: this.logId,
+            clienttype: "0", "dp-logid": new DpLogId().getDpLogId(),
+        }, realUrl);
     }
 
     // 对应 TransferShareFile：转存分享文件到用户网盘
@@ -471,14 +478,36 @@ export class BaiduApi {
     }
 
     // 对应 GetDownloadInfo
-    async getDownloadInfo(info) {
+    async getDownloadInfo(info, _depth = 0, _budget = null) {
+        if (!_budget) _budget = { nodes: 0, failed: 0, truncated: false };
         if (info.is_dir) {
+            if (_depth >= 15) {
+                _budget.truncated = true;
+                gdl.log.warn("baidu folder depth limit reached at " + info.path);
+                return [];
+            }
             const files = await this.enterDirectory(info);
-            if (!files) return null;
+            if (!files) {
+                if (_depth === 0) return null;
+                _budget.failed++;
+                return [];
+            }
             const results = [];
             for (const file of files) {
-                const sub = await this.getDownloadInfo(file);
-                if (sub) results.push(...sub);
+                if (++_budget.nodes > 1000) {
+                    _budget.truncated = true;
+                    break;
+                }
+                const sub = await this.getDownloadInfo(file, _depth + 1, _budget);
+                if (sub) results.push(...sub); else _budget.failed++;
+            }
+            if (_depth === 0) {
+                if (_budget.truncated) {
+                    gdl.notify("Folder expansion truncated (depth/node limit reached); some files were skipped", "warning");
+                } else if (_budget.failed > 0) {
+                    gdl.notify(_budget.failed + " file(s) failed during folder expansion and were skipped", "warning");
+                }
+                if (results.length === 0 && _budget.failed > 0) return null;
             }
             return results;
         }

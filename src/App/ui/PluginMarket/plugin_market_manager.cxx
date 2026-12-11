@@ -2,6 +2,7 @@
 
 #include <QQmlEngine>
 #include <QTimer>
+#include <algorithm>
 #include <chrono>
 #include <thread>
 
@@ -121,10 +122,73 @@ namespace gdl {
 				Q_EMIT dataChanged(model_idx, model_idx, {StateRole, ProgressRole, StageRole});
 			}
 
+			// ---------------- PluginMarketFilterProxy ----------------
+
+			PluginMarketFilterProxy::PluginMarketFilterProxy(QObject* parent) : QSortFilterProxyModel(parent) {}
+
+			void PluginMarketFilterProxy::SetSearchText(const QString& text) {
+				const QString trimmed = text.trimmed();
+				if (trimmed == search_text_) {
+					return;
+				}
+				search_text_ = trimmed;
+				invalidateFilter();
+			}
+
+			void PluginMarketFilterProxy::SetFilterMode(int mode) {
+				mode = std::clamp(mode, 0, 2);
+				if (mode == filter_mode_) {
+					return;
+				}
+				filter_mode_ = mode;
+				invalidateFilter();
+			}
+
+			bool PluginMarketFilterProxy::filterAcceptsRow(int source_row, const QModelIndex& source_parent) const {
+				const auto idx = sourceModel()->index(source_row, 0, source_parent);
+				if (!idx.isValid()) {
+					return false;
+				}
+				// StateRole: 0=Available 1=Installed 2=UpdateAvailable 3=Busy（与原 QML matchFilter 语义一致）
+				const int state		  = idx.data(PluginMarketModel::StateRole).toInt();
+				const QString installed = idx.data(PluginMarketModel::InstalledVersionRole).toString();
+				if (filter_mode_ == 1 && !(state == 1 || state == 2 || !installed.isEmpty())) {
+					return false;
+				}
+				if (filter_mode_ == 2 && state != 2) {
+					return false;
+				}
+				if (search_text_.isEmpty()) {
+					return true;
+				}
+				const QString haystack = QStringLiteral("%1 %2 %3 %4 %5")
+											 .arg(idx.data(PluginMarketModel::NameRole).toString(),
+												  idx.data(PluginMarketModel::DisplayNameRole).toString(),
+												  idx.data(PluginMarketModel::DescriptionRole).toString(),
+												  idx.data(PluginMarketModel::AuthorRole).toString(),
+												  idx.data(PluginMarketModel::TagsRole).toStringList().join(QLatin1Char(' ')));
+				return haystack.contains(search_text_, Qt::CaseInsensitive);
+			}
+
 			// ---------------- PluginMarketManager ----------------
 
 			PluginMarketManager::PluginMarketManager(QObject* parent) : QObject(parent) {
-				model_ = new PluginMarketModel(this);
+				model_		 = new PluginMarketModel(this);
+				filter_proxy_ = new PluginMarketFilterProxy(this);
+				filter_proxy_->setSourceModel(model_);
+				filter_proxy_->setFilterCaseSensitivity(Qt::CaseInsensitive);
+			}
+
+			void PluginMarketManager::setSearchText(const QString& text) {
+				if (filter_proxy_) {
+					filter_proxy_->SetSearchText(text);
+				}
+			}
+
+			void PluginMarketManager::setFilterMode(int mode) {
+				if (filter_proxy_) {
+					filter_proxy_->SetFilterMode(mode);
+				}
 			}
 
 			PluginMarketManager::~PluginMarketManager() = default;

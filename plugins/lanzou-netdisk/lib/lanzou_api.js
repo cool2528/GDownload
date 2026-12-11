@@ -489,14 +489,36 @@ export class LanzouApi {
         return r.ok ? r.files : null;
     }
 
-    async getDownloadInfo(info) {
+    async getDownloadInfo(info, _depth = 0, _budget = null) {
+        if (!_budget) _budget = { nodes: 0, failed: 0, truncated: false };
         if (info.is_dir) {
+            if (_depth >= 15) {
+                _budget.truncated = true;
+                gdl.log.warn("lanzou folder depth limit reached at " + info.path);
+                return [];
+            }
             const files = await this.enterDirectory(info);
-            if (!files) return null;
+            if (!files) {
+                if (_depth === 0) return null;
+                _budget.failed++;
+                return [];
+            }
             const results = [];
             for (const file of files) {
-                const sub = await this.getDownloadInfo(file);
-                if (sub) results.push(...sub);
+                if (++_budget.nodes > 1000) {
+                    _budget.truncated = true;
+                    break;
+                }
+                const sub = await this.getDownloadInfo(file, _depth + 1, _budget);
+                if (sub) results.push(...sub); else _budget.failed++;
+            }
+            if (_depth === 0) {
+                if (_budget.truncated) {
+                    gdl.notify("Folder expansion truncated (depth/node limit reached); some files were skipped", "warning");
+                } else if (_budget.failed > 0) {
+                    gdl.notify(_budget.failed + " file(s) failed during folder expansion and were skipped", "warning");
+                }
+                if (results.length === 0 && _budget.failed > 0) return null;
             }
             return results;
         }

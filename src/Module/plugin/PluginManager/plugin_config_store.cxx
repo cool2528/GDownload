@@ -36,7 +36,18 @@ namespace gdl {
 					file << json.dump();
 				}
 				std::filesystem::rename(tmp_path, path, ec);
-				return !ec;
+				if (ec) {
+					return false;
+				}
+#ifndef _WIN32
+				// 配置文件含插件 token（Cookie/refresh_token 等）：POSIX 上收紧为仅所有者可读写。
+				// （完整保护需系统凭据库，超出本文件范围；Windows 走用户配置文件 ACL，默认仅当前用户可读。）
+				std::error_code pec;
+				std::filesystem::permissions(
+					path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+					std::filesystem::perm_options::replace, pec);
+#endif
+				return true;
 			}
 
 			nlohmann::json ValueToJson(const ConfigValue& value) {

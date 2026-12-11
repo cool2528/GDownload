@@ -33,6 +33,8 @@ namespace gdl {
 
 		   public:
 			void Open();
+			// 更新 WS 地址（引擎每次 Init 时按当前生效端口刷新，而不是构造时冻结的旧端口）
+			void SetUrl(const std::string& url);
 			void Disconnect();
 			bool IsConnected() const;
 			void DisableAutoReconnect();

@@ -29,6 +29,11 @@ namespace gdl::engine {
 			stopping_ = true;
 			idle_.wait(lock, [this] { return active_ == 0; });
 		}
+		// 引擎重启时复位停止闩锁（StopAndDrain 已排空，active_ 应为 0）
+		void Reset() {
+			std::lock_guard lock(mutex_);
+			stopping_ = false;
+		}
 	   private:
 		void Leave() {
 			std::lock_guard lock(mutex_);

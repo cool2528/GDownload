@@ -2,6 +2,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -11,6 +12,10 @@ namespace gdl {
 		namespace js {
 
 			namespace {
+				// 单次调用累计最多可顺延的时长：宿主 sleep/验证等待可顺延，但总量封顶，
+				// 防止插件用循环 sleep 把截止点无限前推、永久占住单个执行线程。
+				constexpr std::chrono::milliseconds kMaxTotalDeadlineExtension{300000};
+
 				// 读取文件全部内容；失败返回 nullopt
 				std::optional<std::string> ReadFileContent(const std::filesystem::path& path) {
 					std::ifstream file(path, std::ios::binary);
@@ -94,18 +99,25 @@ namespace gdl {
 					timeout = options_.default_timeout;
 				}
 				auto deadline = std::chrono::steady_clock::now() + timeout;
-				deadline_ns_.store(
-					std::chrono::duration_cast<std::chrono::nanoseconds>(deadline.time_since_epoch()).count(),
+				const auto deadline_ns =
+					std::chrono::duration_cast<std::chrono::nanoseconds>(deadline.time_since_epoch()).count();
+				deadline_ns_.store(deadline_ns, std::memory_order_relaxed);
+				hard_deadline_ns_.store(
+					deadline_ns +
+						std::chrono::duration_cast<std::chrono::nanoseconds>(kMaxTotalDeadlineExtension).count(),
 					std::memory_order_relaxed);
 			}
 
 			void JsRuntime::ExtendDeadline(std::chrono::milliseconds extra) {
 				auto current = deadline_ns_.load(std::memory_order_relaxed);
-				if (current == 0) {
+				auto hard	 = hard_deadline_ns_.load(std::memory_order_relaxed);
+				if (current == 0 || hard == 0) {
 					return;
 				}
-				deadline_ns_.store(current + std::chrono::duration_cast<std::chrono::nanoseconds>(extra).count(),
-								   std::memory_order_relaxed);
+				auto extended = current +
+								std::chrono::duration_cast<std::chrono::nanoseconds>(extra).count();
+				// 累计顺延封顶：超过硬上限不再延长，JS 将在硬上限处被中断
+				deadline_ns_.store(std::min(extended, hard), std::memory_order_relaxed);
 			}
 
 			void JsRuntime::CaptureException() {

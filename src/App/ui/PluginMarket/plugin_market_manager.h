@@ -1,6 +1,7 @@
 #pragma once
 #include <QAbstractListModel>
 #include <QObject>
+#include <QSortFilterProxyModel>
 #include <atomic>
 #include <memory>
 #include <string>
@@ -59,11 +60,30 @@ namespace gdl {
 				QVector<Row> rows_;
 			};
 
+			// 市场列表过滤代理：搜索文本 + 筛选标签统一在模型层过滤（此前 QML 用 delegate
+			// 可见性过滤，GridView 不重排留白、且搜索框完全未接线）。
+			// filterMode: 0=全部 1=已安装 2=可更新（与页面 filterIndex 对齐）。
+			class PluginMarketFilterProxy : public QSortFilterProxyModel {
+				Q_OBJECT
+
+			   public:
+				explicit PluginMarketFilterProxy(QObject* parent = nullptr);
+				void SetSearchText(const QString& text);
+				void SetFilterMode(int mode);
+
+			   protected:
+				bool filterAcceptsRow(int source_row, const QModelIndex& source_parent) const override;
+
+			   private:
+				QString search_text_;
+				int filter_mode_{0};
+			};
+
 			// 插件市场管理器：QML 入口，异步执行注册表拉取与安装/卸载，操作后热重载插件
 			class PluginMarketManager : public QObject, public Singleton<PluginMarketManager> {
 				Q_OBJECT
 				SINGLETON_DECLARE(PluginMarketManager)
-				Q_PROPERTY(PluginMarketModel* model READ model CONSTANT)
+				Q_PROPERTY(PluginMarketFilterProxy* model READ model CONSTANT)
 				Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 
 			   public:
@@ -72,7 +92,7 @@ namespace gdl {
 				// 由 MainWindow 传入插件目录与数据目录
 				void Initialize(const QString& plugins_dir, const QString& data_dir);
 
-				PluginMarketModel* model() const { return model_; }
+				PluginMarketFilterProxy* model() const { return filter_proxy_; }
 				bool busy() const { return busy_.load(); }
 
 				// 拉取注册表并刷新模型
@@ -83,6 +103,9 @@ namespace gdl {
 				Q_INVOKABLE void uninstall(const QString& name);
 				// 启用/禁用
 				Q_INVOKABLE void setEnabled(const QString& name, bool enabled);
+				// 列表过滤（QML 搜索框/筛选标签调用；过滤在代理模型层完成）
+				Q_INVOKABLE void setSearchText(const QString& text);
+				Q_INVOKABLE void setFilterMode(int mode);
 
 			   Q_SIGNALS:
 				void busyChanged();
@@ -104,6 +127,7 @@ namespace gdl {
 			   private:
 				std::unique_ptr<gdl::market::PluginMarketService> service_;
 				PluginMarketModel* model_{nullptr};
+				PluginMarketFilterProxy* filter_proxy_{nullptr};
 				std::string plugins_dir_;
 				std::string data_dir_;
 				std::atomic<bool> busy_{false};

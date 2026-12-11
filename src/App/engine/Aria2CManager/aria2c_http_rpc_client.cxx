@@ -10,7 +10,11 @@ namespace gdl {
 	namespace engine {
 		namespace {
 			std::string BuildRpcToken() {
-				auto rpc_secret = config::GetValue(config::Keys::RpcSecret).AsString();
+				// 优先用引擎启动时的密钥快照；未初始化快照（独立构造的客户端/测试）才回退读配置
+				auto rpc_secret = rpc_snapshot::Secret();
+				if (rpc_secret.empty()) {
+					rpc_secret = config::GetValue(config::Keys::RpcSecret).AsString();
+				}
 				if (rpc_secret.empty()) {
 					rpc_secret = kDefaultRpcSecret;
 				}

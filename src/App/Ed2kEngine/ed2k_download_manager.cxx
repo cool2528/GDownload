@@ -376,7 +376,7 @@ bool Ed2kDownloadManager::InitEd2kEngine(const Ed2kEngineConfig& config) {
 				}
 				nlohmann::json payload;
 				payload["id"] = it->second;
-				payload["generation"] = impl_->generations[it->second];
+				{ const auto gen_it = impl_->generations.find(it->second); payload["generation"] = gen_it == impl_->generations.end() ? 0 : gen_it->second; }
 				payload["state"] = TaskStateToString(task_event->state);
 				payload["error"] = task_event->error ? task_event->error.message() : std::string();
 				// 引擎 v2.10.0 起终态事件自带字节数快照(事件发出那一刻 PartFile 块级记账的真值)。
@@ -411,6 +411,7 @@ bool Ed2kDownloadManager::InitEd2kEngine(const Ed2kEngineConfig& config) {
 						// 映射先删则回声在回调开头查表落空,静默丢弃。
 						impl_->id_to_session.erase(sid_it->second);
 						impl_->session_to_id.erase(sid_it);
+						impl_->generations.erase(sid_it->second);
 						impl_->session->cancel(session_id, false);
 					});
 				}
@@ -502,6 +503,7 @@ void Ed2kDownloadManager::ShutdownEngine() {
 	impl_->sample_timer.reset();
 	impl_->id_to_session.clear();
 	impl_->session_to_id.clear();
+	impl_->generations.clear();
 }
 
 bool Ed2kDownloadManager::EngineIsRunning() const {
@@ -548,7 +550,10 @@ void Ed2kDownloadManager::PublishTaskProgressLocked() {
 		}
 		nlohmann::json item;
 		item["id"] = id_it->second;
-		item["generation"] = impl_->generations[id_it->second];
+		{
+			const auto gen_it = impl_->generations.find(id_it->second);
+			item["generation"] = gen_it == impl_->generations.end() ? 0 : gen_it->second;
+		}
 		item["name"] = snap.name;
 		item["total"] = snap.total_size;
 		item["done"] = snap.bytes_done;
@@ -699,6 +704,7 @@ bool Ed2kDownloadManager::RemoveTask(const std::string& task_id, bool delete_fil
 		impl_->session->cancel(session_id, delete_files);
 		impl_->session_to_id.erase(session_id);
 		impl_->id_to_session.erase(it);
+		impl_->generations.erase(task_id);
 	});
 	return true;
 }
@@ -1162,6 +1168,9 @@ void Ed2kDownloadManager::RequestKadStatus() {
 
 Ed2kDownloadManager::Subscription Ed2kDownloadManager::SubscriptionEd2kMessage(
 	const std::string& topic, std::function<void(const std::string&)> handler) {
+	if (!impl_->pubsub) {
+		return {};
+	}
 	return impl_->pubsub->Subscribe(topic, std::move(handler));
 }
 

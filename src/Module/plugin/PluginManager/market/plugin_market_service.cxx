@@ -433,6 +433,15 @@ namespace gdl {
 
 			bool ok		 = true;
 			mz_uint count = mz_zip_reader_get_num_files(&zip);
+			// 解压总量上限：压缩包 32MB 的限制拦不住高压缩比炸弹，须按条目未压缩大小累计校验
+			constexpr mz_uint64 kMaxTotalUncompressedBytes = 128ull * 1024 * 1024;
+			constexpr mz_uint kMaxEntries			   = 10000;
+			mz_uint64 total_uncompressed				   = 0;
+			if (count > kMaxEntries) {
+				mz_zip_reader_end(&zip);
+				error_out = "too many entries in plugin package";
+				return false;
+			}
 			for (mz_uint i = 0; i < count; ++i) {
 				mz_zip_archive_file_stat st;
 				if (!mz_zip_reader_file_stat(&zip, i, &st)) {
@@ -441,6 +450,12 @@ namespace gdl {
 					break;
 				}
 				std::string entry_name = st.m_filename;
+				total_uncompressed += st.m_uncompressed_size;
+				if (total_uncompressed > kMaxTotalUncompressedBytes) {
+					ok		  = false;
+					error_out = "plugin package uncompressed size exceeds limit";
+					break;
+				}
 				// 防目录穿越：拒绝绝对路径与 ..
 				if (entry_name.empty() || entry_name.front() == '/' || entry_name.find("..") != std::string::npos
 					|| entry_name.find(':') != std::string::npos) {

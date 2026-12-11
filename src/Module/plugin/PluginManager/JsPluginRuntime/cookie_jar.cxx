@@ -131,7 +131,15 @@ namespace gdl {
 				std::filesystem::rename(tmp_path, persist_file_, ec);
 				if (ec) {
 					spdlog::warn("[cookie-jar] rename failed: {}", ec.message());
+					return;
 				}
+#ifndef _WIN32
+				// Cookie 罐含会话凭据：POSIX 上收紧为仅所有者可读写（理由同 plugin_config_store）
+				std::error_code pec;
+				std::filesystem::permissions(
+					persist_file_, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+					std::filesystem::perm_options::replace, pec);
+#endif
 			}
 
 			void CookieJar::PurgeExpiredLocked() {

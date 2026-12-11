@@ -69,7 +69,10 @@ Item {
                         checkable: true
                         checked: root.filterIndex === index
                         text: modelData
-                        onClicked: root.filterIndex = index
+                        onClicked: {
+                            root.filterIndex = index
+                            PluginMarketManager.setFilterMode(index)
+                        }
                     }
                 }
             }
@@ -80,6 +83,7 @@ Item {
                 id: searchField
                 Layout.preferredWidth: 200
                 placeholderText: qsTr("Search plugins…")
+                onTextChanged: PluginMarketManager.setSearchText(text)
             }
 
             // 源设置：展开/收起「插件源代理」配置行（大陆用户可填 GitHub 代理前缀）
@@ -168,18 +172,8 @@ Item {
                 width: grid.cellWidth
                 height: grid.cellHeight
 
-                // 按筛选隐藏不匹配项
-                readonly property bool matchFilter: {
-                    if (root.filterIndex === 1)
-                        return model.state === root.stInstalled || model.state === root.stUpdate
-                               || (model.installedVersion.length > 0)
-                    if (root.filterIndex === 2)
-                        return model.state === root.stUpdate
-                    return true
-                }
-                visible: matchFilter
-                enabled: matchFilter
-
+                // 筛选与搜索已由 C++ 代理模型（PluginMarketFilterProxy）完成，
+                // delegate 不再用 visible 过滤（GridView 不重排不可见 delegate 会留白）。
                 PluginMarketCard {
                     anchors.fill: parent
                     anchors.margins: GTheme.spaceSM
@@ -220,13 +214,13 @@ Item {
         }
         Text {
             Layout.alignment: Qt.AlignHCenter
-            text: qsTr("No plugins available")
+            text: searchField.text.length > 0 ? qsTr("No plugins match your search") : qsTr("No plugins available")
             font.pixelSize: GTheme.fontSubtitle
             color: GTheme.textSecondary
         }
         Text {
             Layout.alignment: Qt.AlignHCenter
-            text: qsTr("Check your network connection and refresh")
+            text: searchField.text.length > 0 ? qsTr("Try a different keyword or clear the search") : qsTr("Check your network connection and refresh")
             font.pixelSize: GTheme.fontBody
             color: GTheme.textPlaceholder
         }

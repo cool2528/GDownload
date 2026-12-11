@@ -10,9 +10,16 @@ namespace gdl::engine {
 
 	Aria2StartupResult Aria2LifecycleController::Start(const String_View& command,
 		const std::vector<String>& arguments) {
+		// 全程持 operation_mutex_：与 Stop/CheckLiveness 串行，避免并发启停时
+		// Start 把已停止的状态又改回 kReady。
+		std::lock_guard operation_lock(operation_mutex_);
 		{
 			std::lock_guard lock(mutex_);
-			state_ = Aria2LifecycleState::kStarting;
+			// 已在运行则幂等返回，禁止重复 Start 覆盖 pid_ 泄漏旧进程
+			if (state_ == Aria2LifecycleState::kReady && pid_ > 0 && process_.IsAlive(pid_)) {
+				return {state_, Aria2StartupError::kNone, pid_};
+			}
+			state_	 = Aria2LifecycleState::kStarting;
 			stopped_ = false;
 			pid_ = process_.Execute(command, arguments);
 			if (pid_ <= 0) {

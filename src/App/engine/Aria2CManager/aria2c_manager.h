@@ -239,7 +239,12 @@ namespace gdl {
 
 
 		   private:
+			// 启动 io_context 工作线程（构造时首次调用，Uninit 后再次 Init 复活时重调用）
+			void SpawnIoWorkers();
+
 			String aria2c_path_;
+			// 引擎启动瞬间的 RPC 端口快照：与传给 aria2c 的 --rpc-listen-port 一致，运行期改配置不影响在跑的引擎
+			std::string rpc_port_snapshot_;
 			boost::asio::io_context io_context_;
 			std::atomic_bool engine_is_runing_{false};
 			std::atomic_bool uninited_{false};

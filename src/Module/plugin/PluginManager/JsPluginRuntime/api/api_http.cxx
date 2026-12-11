@@ -34,6 +34,70 @@ namespace gdl {
 					return s.substr(begin, end - begin + 1);
 				}
 
+				// 大小写不敏感地取响应头（cpr 的 Header 键名大小写不定）
+				std::string HeaderValueCI(const cpr::Header& headers, const char* key) {
+					const std::string wanted = ToLowerCopy(key);
+					for (const auto& [name, value] : headers) {
+						if (ToLowerCopy(name) == wanted) {
+							return value;
+						}
+					}
+					return "";
+				}
+
+				// 大小写不敏感地删除请求头（跨主机重定向时剥离 Cookie/Authorization）
+				void EraseHeaderCI(cpr::Header& headers, const char* key) {
+					const std::string wanted = ToLowerCopy(key);
+					for (auto it = headers.begin(); it != headers.end();) {
+						if (ToLowerCopy(it->first) == wanted) {
+							it = headers.erase(it);
+						} else {
+							++it;
+						}
+					}
+				}
+
+				// 把 Location 头相对当前 URL 解析成绝对 URL（仅 http/https 绝对地址、scheme 相对、绝对路径与同目录相对）
+				bool ResolveLocation(const std::string& current_url, const std::string& location_in,
+									 std::string& out) {
+					const std::string loc = TrimCopy(location_in);
+					if (loc.empty()) {
+						return false;
+					}
+					if (loc.rfind("http://", 0) == 0 || loc.rfind("https://", 0) == 0) {
+						out = loc;
+						return true;
+					}
+					const auto scheme_end = current_url.find("://");
+					if (scheme_end == std::string::npos) {
+						return false;
+					}
+					const std::string scheme	 = current_url.substr(0, scheme_end);
+					const auto authority_end = current_url.find_first_of("/?#", scheme_end + 3);
+					const std::string authority =
+						current_url.substr(scheme_end + 3, authority_end == std::string::npos
+															 ? std::string::npos
+															 : authority_end - (scheme_end + 3));
+					const std::string path =
+						authority_end == std::string::npos ? "/" : current_url.substr(authority_end);
+					if (loc.rfind("//", 0) == 0) {
+						out = scheme + ":" + loc;
+					} else if (!loc.empty() && loc[0] == '/') {
+						out = scheme + "://" + authority + loc;
+					} else if (!loc.empty() && loc[0] == '?') {
+						const auto cut = path.find_first_of("?#");
+						out			 = scheme + "://" + authority + (cut == std::string::npos ? path : path.substr(0, cut)) + loc;
+					} else {
+						const auto clean_end = path.find_first_of("?#");
+						const std::string clean_path =
+							clean_end == std::string::npos ? path : path.substr(0, clean_end);
+						const auto slash		 = clean_path.find_last_of('/');
+						const std::string dir	 = slash == std::string::npos ? "/" : clean_path.substr(0, slash + 1);
+						out					 = scheme + "://" + authority + dir + loc;
+					}
+					return true;
+				}
+
 				// 取 JS 字符串属性；不存在返回空串
 				std::string GetStringProp(JSContext* ctx, JSValueConst obj, const char* prop) {
 					JSValue value = JS_GetPropertyStr(ctx, obj, prop);
@@ -356,62 +420,171 @@ namespace gdl {
 					//                   若因中间代理破坏 gzip 流报解码错误，自动降级为 disabled 重试一次
 					//   "identity"    → 仅宣告 identity（请求明文，仍开启自动解压兜底）
 					//   "disabled"    → 彻底关闭：不宣告、不自动解压，原样返回响应体
-					auto run_request = [&](const std::string& encoding_mode) {
-						cpr::Session session;
-						session.SetUrl(cpr::Url{url});
-						session.SetHeader(header);
-						session.SetParameters(parameters);
-						session.SetTimeout(cpr::Timeout{static_cast<int32_t>(timeout_ms)});
-						session.SetRedirect(cpr::Redirect{follow_redirects});
-						if (encoding_mode == "disabled") {
-							session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::disabled}});
-						} else if (encoding_mode == "identity") {
-							session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::identity}});
-						} else {
-							session.SetAcceptEncoding(cpr::AcceptEncoding{
-								{cpr::AcceptEncodingMethods::gzip, cpr::AcceptEncodingMethods::deflate,
-								 cpr::AcceptEncodingMethods::identity}});
+					// 手动逐跳重定向：libcurl 自动重定向会把手动设置的 Cookie/Authorization 头
+					// 原样带到跳转目标（跨主机泄漏凭证），且 Set-Cookie 会记到首跳域名上。
+					// 这里逐跳复核 scheme+域名白名单，跨主机或 https→http 降级时剥离这两个头，
+					// Set-Cookie 按当跳响应所属主机入罐；响应体用写回调流式累计，超上限即中止。
+					struct ChainResult {
+						cpr::Response response;
+						bool too_large{false};
+						bool redirect_rejected{false};
+						std::string rejected_host;
+					};
+					auto run_chain = [&](const std::string& encoding_mode) {
+						ChainResult result;
+						cpr::Header hop_header = header;
+						std::string current_url = url;
+						UrlParts current_parts = parts;
+						bool current_post		   = (magic != 0);
+						const int max_redirects	   = follow_redirects ? 5 : 0;
+						for (int hop = 0; hop <= max_redirects; ++hop) {
+							std::string hop_body;
+							bool hop_too_large = false;
+							cpr::Response response;
+							{
+								cpr::Session session;
+								session.SetUrl(cpr::Url{current_url});
+								session.SetHeader(hop_header);
+								if (hop == 0) {
+									session.SetParameters(parameters);
+								}
+								session.SetTimeout(cpr::Timeout{static_cast<int32_t>(timeout_ms)});
+								session.SetRedirect(cpr::Redirect{false});
+								if (encoding_mode == "disabled") {
+									session.SetAcceptEncoding(
+										cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::disabled}});
+								} else if (encoding_mode == "identity") {
+									session.SetAcceptEncoding(
+										cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::identity}});
+								} else {
+									session.SetAcceptEncoding(cpr::AcceptEncoding{
+										{cpr::AcceptEncodingMethods::gzip, cpr::AcceptEncodingMethods::deflate,
+										 cpr::AcceptEncodingMethods::identity}});
+								}
+								if (current_post) {
+									if (has_multipart) {
+										cpr::Multipart multipart{};
+										multipart.parts = multipart_parts;
+										session.SetMultipart(multipart);
+									} else if (has_form) {
+										session.SetPayload(form_payload);
+									} else if (has_body) {
+										session.SetBody(cpr::Body{body});
+									}
+								}
+								session.SetWriteCallback(
+									[&hop_body, &hop_too_large](char* data, size_t size) -> bool {
+										if (hop_body.size() + size > kMaxBodySize) {
+											hop_too_large = true;
+											return false;
+										}
+										hop_body.append(data, size);
+										return true;
+									});
+								response = current_post ? session.Post() : session.Get();
+							}
+							response.text = std::move(hop_body);
+							result.response = response;
+							if (hop_too_large) {
+								result.too_large = true;
+								return result;
+							}
+							if (response.error.code != cpr::ErrorCode::OK) {
+								return result;
+							}
+							// 本跳 Set-Cookie 按本跳主机入罐（旧实现误用首跳主机，可被重定向目标投毒）
+							{
+								std::multimap<std::string, std::string> hop_headers;
+								std::vector<std::string> hop_cookies;
+								ParseRawHeaders(response.raw_header, hop_headers, hop_cookies);
+								if (use_cookie_jar && api->cookie_jar) {
+									for (const auto& set_cookie : hop_cookies) {
+										api->cookie_jar->StoreFromSetCookie(set_cookie, current_parts.host,
+																		   current_parts.path);
+									}
+								}
+							}
+							const int status		  = static_cast<int>(response.status_code);
+							const bool is_redirect	  = status == 301 || status == 302 || status == 303 ||
+														status == 307 || status == 308;
+							if (!is_redirect || hop == max_redirects) {
+								return result;
+							}
+							const std::string location = HeaderValueCI(response.header, "location");
+							std::string next_url;
+							if (location.empty() || !ResolveLocation(current_url, location, next_url)) {
+								return result;
+							}
+							UrlParts next_parts;
+							if (!ParseUrlParts(next_url, next_parts)) {
+								return result;
+							}
+							// 逐跳白名单：跳转目标不在 permissions.http 内直接拒绝（不跟随、不泄漏）
+							if (!HostMatchesWhitelist(next_parts.host, api->manifest->permissions.http_domains)) {
+								result.redirect_rejected = true;
+								result.rejected_host	   = next_parts.host;
+								return result;
+							}
+							bool next_post = current_post;
+							if (status == 303 || ((status == 301 || status == 302) && current_post)) {
+								next_post = false; // 与 curl 传统语义一致：303 必转 GET，301/302 的 POST 转 GET
+							}
+							cpr::Header next_header = hop_header;
+							const bool cross_host	= ToLowerCopy(next_parts.host) != ToLowerCopy(current_parts.host);
+							const bool downgrade	= current_parts.is_https && !next_parts.is_https;
+							if (cross_host || downgrade) {
+								EraseHeaderCI(next_header, "Cookie");
+								EraseHeaderCI(next_header, "Authorization");
+								// 未显式指定 Cookie 时可按新主机从罐中合成；显式 Cookie 只属于首跳，绝不转发
+								if (use_cookie_jar && api->cookie_jar && explicit_cookie.empty()) {
+									auto rebuilt = api->cookie_jar->BuildCookieHeader(
+										next_parts.host, next_parts.path, next_parts.is_https);
+									if (!rebuilt.empty()) {
+										next_header["Cookie"] = rebuilt;
+									}
+								}
+							}
+							if (!next_post && current_post) {
+								EraseHeaderCI(next_header, "Content-Type");
+								EraseHeaderCI(next_header, "Content-Length");
+							}
+							hop_header	 = std::move(next_header);
+							current_url	 = std::move(next_url);
+							current_parts = next_parts;
+							current_post = next_post;
 						}
-						if (has_multipart) {
-							cpr::Multipart multipart{};
-							multipart.parts = multipart_parts;
-							session.SetMultipart(multipart);
-						} else if (has_form) {
-							session.SetPayload(form_payload);
-						} else if (has_body) {
-							session.SetBody(cpr::Body{body});
-						}
-						return magic == 0 ? session.Get() : session.Post();
+						return result;
 					};
 
-					cpr::Response response = run_request(accept_encoding);
+					ChainResult chain = run_chain(accept_encoding);
 					// 内容编码解码失败（CURLE_BAD_CONTENT_ENCODING）时，若插件未显式指定编码，
-					// 降级关闭压缩重试一次，兜底中间代理破坏 gzip 流的场景
-					if (response.error.code != cpr::ErrorCode::OK && accept_encoding.empty()) {
-						const auto& msg			 = response.error.message;
+					// 降级关闭压缩整链重试一次，兜底中间代理破坏 gzip 流的场景
+					if (!chain.too_large && !chain.redirect_rejected &&
+						chain.response.error.code != cpr::ErrorCode::OK && accept_encoding.empty()) {
+						const auto& msg			 = chain.response.error.message;
 						const bool encoding_error = msg.find("encoding") != std::string::npos
 													|| msg.find("header check") != std::string::npos;
 						if (encoding_error) {
-							response = run_request("disabled");
+							chain = run_chain("disabled");
 						}
 					}
 
+					if (chain.redirect_rejected) {
+						return JS_ThrowTypeError(ctx, "redirect host not in permissions.http whitelist: %s",
+												 chain.rejected_host.c_str());
+					}
+					if (chain.too_large) {
+						return JS_ThrowRangeError(ctx, "response body exceeds size limit");
+					}
+					cpr::Response& response = chain.response;
 					if (response.error.code != cpr::ErrorCode::OK) {
 						return JS_ThrowPlainError(ctx, "http request failed: %s", response.error.message.c_str());
 					}
-					if (response.text.size() > kMaxBodySize) {
-						return JS_ThrowRangeError(ctx, "response body exceeds size limit");
-					}
 
-					// 解析响应头；Set-Cookie 自动入 Jar
+					// 解析最终响应头（Cookie 已在逐跳循环中按各跳主机入罐）
 					std::multimap<std::string, std::string> headers;
 					std::vector<std::string> set_cookies;
 					ParseRawHeaders(response.raw_header, headers, set_cookies);
-					if (use_cookie_jar && api->cookie_jar) {
-						for (const auto& set_cookie : set_cookies) {
-							api->cookie_jar->StoreFromSetCookie(set_cookie, parts.host, parts.path);
-						}
-					}
 
 					return BuildResponseObject(ctx, response.status_code, headers, response.text);
 				}

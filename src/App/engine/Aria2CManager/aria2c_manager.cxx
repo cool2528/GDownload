@@ -64,6 +64,14 @@ namespace gdl {
 				return name.rfind("http://", 0) == 0 || name.rfind("https://", 0) == 0;
 			}
 		}  // namespace detail
+		void Aria2cDownloadManager::SpawnIoWorkers() {
+			auto hardware_threads  = std::max(1u, std::thread::hardware_concurrency());
+			auto max_thread_number = std::max(1u, hardware_threads * 3 / 2);
+			for (auto i = 0u; i < max_thread_number; ++i) {
+				worker_threads_.emplace_back(std::thread([this] { io_context_.run(); }));
+			}
+		}
+
 		Aria2cDownloadManager::Aria2cDownloadManager()
 			: work_(boost::asio::make_work_guard(io_context_)),
 			  daily_task_timer_(io_context_),
@@ -138,11 +146,7 @@ namespace gdl {
 				}
 			});
 			// Start IO workers after callbacks are registered.
-			auto hardware_threads = std::max(1u, std::thread::hardware_concurrency());
-			auto max_thread_number = std::max(1u, hardware_threads * 3 / 2);
-			for (auto i = 0u; i < max_thread_number; ++i) {
-				worker_threads_.emplace_back(std::thread([this] { io_context_.run(); }));
-			}
+			SpawnIoWorkers();
 		}
 
 		std::vector<String> Aria2cDownloadManager::InitAria2cSettingsArgs() {
@@ -289,6 +293,14 @@ namespace gdl {
 		}
 
 		void Aria2cDownloadManager::SyncMagnetServerList() {
+			// 启动竞态：WS 在 Start 轮询期连上后 DailyTaskTimer 立即派发本函数，此时
+			// engine_is_runing_ 可能还没置位（Start 尚未返回）。若生命周期仍在 Starting，
+			// 短暂等待其置位（最长 10 秒），避免首轮同步以 “No trackers fetched” 误失败后等 24 小时。
+			for (int waited_ms = 0; !engine_is_runing_ && !uninited_.load() &&
+				lifecycle_controller_.State() == Aria2LifecycleState::kStarting && waited_ms < 10000;
+				 waited_ms += 50) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			}
 			auto start_time = std::chrono::steady_clock::now();
 
 			// Publish start status.
@@ -306,7 +318,11 @@ namespace gdl {
 				if (!engine_is_runing_) return;
 
 				if (!bt_exclude_tracker.empty()) {
-					websocket_client_.ChangeGlobalOption({{"bt-exclude-tracker", bt_exclude_tracker}});
+					auto blacklist_result =
+						websocket_client_.ChangeGlobalOption({{"bt-exclude-tracker", bt_exclude_tracker}});
+					if (blacklist_result.HasError()) {
+						LOG_WARN("Failed to apply tracker blacklist to engine");
+					}
 					LOG_INFO("Updated tracker blacklist: {} trackers", CountTrackers(bt_exclude_tracker));
 				} else {
 					LOG_WARN("Failed to fetch tracker blacklist");
@@ -380,8 +396,11 @@ namespace gdl {
 					std::chrono::steady_clock::now() - start_time);
 
 				if (!bt_tracker.empty()) {
-					// 5. Sync to aria2c.
-					websocket_client_.ChangeGlobalOption({{"bt-tracker", bt_tracker}});
+					// 5. Sync to aria2c. 应用失败（断连等）必须报错，不得无条件向 UI 报成功
+					auto apply_result = websocket_client_.ChangeGlobalOption({{"bt-tracker", bt_tracker}});
+					if (apply_result.HasError()) {
+						throw std::runtime_error("Failed to apply tracker list to engine");
+					}
 
 					// 6. Publish success notification.
 					std::string bt_tracker_display = bt_tracker;
@@ -422,17 +441,8 @@ namespace gdl {
 
 		void Aria2cDownloadManager::SyncGlobalStatInfo() {
 		// Engine layer uses the config system.
-		auto rpc_port = config::GetValue(config::Keys::RpcListenPort).AsString();
-		// Validate port range; use default when empty or invalid.
-		int port_value = 0;
-		try {
-			port_value = std::stoi(rpc_port);
-		} catch (...) {
-			port_value = 0;
-		}
-		if (port_value < 1024 || port_value > 65535) {
-			rpc_port = kEngineRpcPort;
-		}
+		const std::string rpc_port =
+				rpc_port_snapshot_.empty() ? detail::GetValidRpcPort() : rpc_port_snapshot_;
 		const std::string host = std::string("http://127.0.0.1:") + rpc_port;
 			Aria2cHttpClient client(host);
 			auto http_result = client.GetGlobalStat();
@@ -458,17 +468,8 @@ namespace gdl {
 		std::string result_string				   = "{}";
 		static const std::vector<std::string> keys = {"status", "totalLength", "completedLength"};
 		// Engine layer uses the config system.
-		auto rpc_port = config::GetValue(config::Keys::RpcListenPort).AsString();
-		// Validate port range; use default when empty or invalid.
-		int port_value = 0;
-		try {
-			port_value = std::stoi(rpc_port);
-		} catch (...) {
-			port_value = 0;
-		}
-		if (port_value < 1024 || port_value > 65535) {
-			rpc_port = kEngineRpcPort;
-		}
+		const std::string rpc_port =
+				rpc_port_snapshot_.empty() ? detail::GetValidRpcPort() : rpc_port_snapshot_;
 		const std::string host					   = std::string("http://127.0.0.1:") + rpc_port;
             Aria2cHttpClient client(host);
             auto http_result = client.TellActive(keys);
@@ -711,6 +712,26 @@ namespace gdl {
 		}
 
 		bool Aria2cDownloadManager::InitAria2cEngine(const String_View& aria2c_path) {
+			// 已在运行：幂等返回，避免重复 Init 覆盖 pid 泄漏第一个 aria2c 进程
+			if (engine_is_runing_.load()) {
+				return true;
+			}
+			// Uninit 后允许重新 Init：复活 io_context 与工作线程、复位各停止闩锁，
+			// 否则旧实现里 io_context 一经 stop 永不重启、uninited_ 永不复位，二次 Init 必超时失败。
+			if (uninited_.load()) {
+				daily_task_timer_is_runing.store(false);
+				poll_drain_gate_.Reset();
+				tracker_sync_gate_.Reset();
+				io_context_.restart();
+				work_ = boost::asio::make_work_guard(io_context_);
+				uninited_.store(false);
+				SpawnIoWorkers();
+			}
+			// 冻结本次启动实际使用的 RPC 端口/密钥：与 InitAria2cSettingsArgs 传参同源同刻，
+			// 之后各轮询与 RPC 客户端都用快照，直到下次 Init 才统一换新。
+			rpc_port_snapshot_ = detail::GetValidRpcPort();
+			rpc_snapshot::SetSecret(detail::GetRpcSecret());
+			websocket_client_.SetUrl(std::string("ws://127.0.0.1:") + rpc_port_snapshot_ + "/jsonrpc");
 			aria2c_path_			 = String(aria2c_path);
 			std::vector<String> args = InitAria2cSettingsArgs();
 			const auto startup = lifecycle_controller_.Start(aria2c_path, args);
@@ -721,13 +742,14 @@ namespace gdl {
 			// 就绪信息以 INFO 落日志：release 下缺少可见的成功标记曾导致启动竞态 WARN 被误判为启动失败
 			LOG_INFO("aria2c engine ready, pid: {}", startup.pid);
 
-			// Initialize ETag cache database.
+			// Initialize ETag cache database（engine_is_runing_ 须在缓存初始化前置位：
+			// WS 连上瞬间 DailyTaskTimer 已可能触发 tracker 同步，同步线程以该标志为准入）
+			engine_is_runing_ = true;
 			InitializeETagCache();
 
 			// Start task polling. Tracker auto-update must not affect task list refresh.
 			update_aria2c_tasks_timer_.Start(std::bind(&Aria2cDownloadManager::UpdateAria2cTasks, this),
 				lifecycle_controller_.Timing().liveness_check_interval, true);
-			engine_is_runing_ = true;
 
 			return true;
 		}

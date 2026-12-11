@@ -179,7 +179,7 @@ ColumnLayout {
                 GTextField {
                     readonly property var editorValue: text
                     text: String(fieldRow.initialValue())
-                    echoMode: fieldRow.fieldType === "password" ? TextInput.Password : TextInput.Normal
+                    echoMode: (fieldRow.fieldType === "password" || fieldRow.modelData.role === "token") ? TextInput.Password : TextInput.Normal
                     placeholderText: fieldRow.modelData.hint || ""
                     Accessible.name: fieldRow.modelData.label
                 }
@@ -190,6 +190,8 @@ ColumnLayout {
                 TextArea {
                     readonly property var editorValue: text
                     text: String(fieldRow.initialValue())
+                    // token 类字段（Cookie 等）即便是 textarea 也打码，与单行 password 字段一致
+                    echoMode: (fieldRow.fieldType === "password" || fieldRow.modelData.role === "token") ? TextInput.Password : TextInput.Normal
                     wrapMode: TextEdit.WrapAnywhere
                     selectByMouse: true
                     implicitHeight: 96

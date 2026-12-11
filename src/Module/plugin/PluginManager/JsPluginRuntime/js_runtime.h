@@ -82,6 +82,7 @@ namespace gdl {
 				const JsError& last_error() const { return last_error_; }
 
 				// 执行超时截止点，由 InterruptHandler 检查；公开给宿主 API 在长回调（如验证码等待）前延长截止点
+				// 延长有累计上限（BeginCall 时冻结的硬上限），防止 sleep/重复验证无限顺延把单执行线程永久挂住
 				void ExtendDeadline(std::chrono::milliseconds extra);
 
 			   private:
@@ -101,6 +102,8 @@ namespace gdl {
 				JsError last_error_;
 				// 截止时间点（steady_clock 计数），0 表示无限制
 				std::atomic<int64_t> deadline_ns_{0};
+				// 本次调用可顺延到的硬上限（BeginCall 时 = 原截止点 + 累计顺延上限），0 表示无限制
+				std::atomic<int64_t> hard_deadline_ns_{0};
 			};
 
 		}  // namespace js
