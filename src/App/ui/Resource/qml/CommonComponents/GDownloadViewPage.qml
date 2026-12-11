@@ -22,6 +22,32 @@ Control {
     readonly property int pagePadding: compactLayout ? GTheme.spaceSM : GTheme.space2XL
     readonly property int taskIconSize: compactLayout ? GTheme.sizeDefault : GTheme.sizeLarge
 
+    // 单任务限速预设（aria2 max-download-limit，0=不限速）：按钮循环切换预设，无 Menu/Popup——
+    // 每 delegate 一个 Menu 曾在全壳加载时把 Windows Debug 视觉测试压爆栈（见 tst_main_views）。
+    property var speedPresetLabels: [qsTr("Off"), qsTr("256 KB/s"), qsTr("1 MB/s"), qsTr("5 MB/s"), qsTr("10 MB/s")]
+    property var speedPresetBytes: [0, 262144, 1048576, 5242880, 10485760]
+    property var speedPresetByTask: ({})
+
+    function speedPresetIndex(taskId) {
+        var v = speedPresetByTask[taskId]
+        return v === undefined ? 0 : v
+    }
+
+    function cycleSpeedLimit(taskId) {
+        var next = (speedPresetIndex(taskId) + 1) % speedPresetLabels.length
+        var updated = {}
+        for (var k in speedPresetByTask)
+            updated[k] = speedPresetByTask[k]
+        updated[taskId] = next
+        speedPresetByTask = updated
+        var ok = BrowserManager.ChangeOption(taskId,
+                                             {"max-download-limit": String(speedPresetBytes[next])})
+        if (ok)
+            ToastManager.ShowSuccess(qsTr("Speed limit: %1").arg(speedPresetLabels[next]))
+        else
+            ToastManager.ShowError(qsTr("Failed to set speed limit"))
+    }
+
     function refreshLayout() {
         downloadListView.forceLayout()
     }
@@ -470,6 +496,19 @@ Control {
                                     width: implicitWidth
                                     height: implicitHeight
                                     onClicked: BrowserManager.UnpauseTask(0, model.taskId)
+                                }
+
+                                GButton {
+                                    objectName: "btnTaskSpeedLimit"
+                                    visible: (taskCard.activeTask || taskCard.waitingTask || taskCard.pausedTask)
+                                             && !String(model.taskId || "").startsWith("ed2k-")
+                                    text: qsTr("Speed: %1").arg(downloadView.speedPresetLabels[downloadView.speedPresetIndex(model.taskId)])
+                                    iconName: "lightning"
+                                    size: "small"
+                                    width: implicitWidth
+                                    height: implicitHeight
+                                    Accessible.name: qsTr("Cycle speed limit for this task")
+                                    onClicked: downloadView.cycleSpeedLimit(model.taskId)
                                 }
 
                                 GButton {

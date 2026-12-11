@@ -71,7 +71,9 @@ Item {
                         text: modelData
                         onClicked: {
                             root.filterIndex = index
-                            PluginMarketManager.setFilterMode(index)
+                            // 测试 harness 可能未注册该单例：typeof 守卫避免创建期 ReferenceError 级联
+                            if (typeof PluginMarketManager !== "undefined")
+                                PluginMarketManager.setFilterMode(index)
                         }
                     }
                 }
@@ -83,7 +85,10 @@ Item {
                 id: searchField
                 Layout.preferredWidth: 200
                 placeholderText: qsTr("Search plugins…")
-                onTextChanged: PluginMarketManager.setSearchText(text)
+                onTextChanged: {
+                    if (typeof PluginMarketManager !== "undefined")
+                        PluginMarketManager.setSearchText(text)
+                }
             }
 
             // 源设置：展开/收起「插件源代理」配置行（大陆用户可填 GitHub 代理前缀）
