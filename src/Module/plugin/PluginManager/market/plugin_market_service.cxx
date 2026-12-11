@@ -450,7 +450,7 @@ namespace gdl {
 					break;
 				}
 				std::string entry_name = st.m_filename;
-				total_uncompressed += st.m_uncompressed_size;
+				total_uncompressed += st.m_uncomp_size;
 				if (total_uncompressed > kMaxTotalUncompressedBytes) {
 					ok		  = false;
 					error_out = "plugin package uncompressed size exceeds limit";
