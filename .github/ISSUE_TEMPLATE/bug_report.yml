@@ -1,0 +1,68 @@
+name: 🐛 Bug 反馈
+description: 报告崩溃、下载失败、界面异常等问题
+title: "[Bug] "
+labels: ["bug"]
+assignees: ["cool2528"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！为便于快速定位，请尽量填全以下信息。
+        **隐私提示**：粘贴日志或截图前，请删除 Cookie、Token、密码、携带凭证的下载链接、邮箱、完整配置文件等敏感内容。
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 操作系统
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本
+      description: GDownload 的版本号（请同时确认是最新版仍能复现，还是旧版本问题）。
+      placeholder: "例如 v2.2.2"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 按顺序写清操作路径，便于维护者复现。
+      placeholder: |
+        1. 打开……
+        2. 点击/输入……
+        3. 出现……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+      placeholder: 本应发生什么
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      placeholder: 实际发生了什么（报错文案请原文粘贴，并已脱敏）
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志与截图
+      description: 日志一般位于应用数据目录下 `gdownload/logs/gdownload.log`（也可从界面打开引擎诊断日志）。只需粘贴与问题相关的片段并脱敏，不要粘贴完整 Cookie/配置文件。
+      placeholder: （粘贴脱敏后的关键日志片段或截图）
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 已确认使用最新版本仍可复现
+        - label: 已搜索现有 Issues，确认没有重复问题

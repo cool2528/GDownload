@@ -1,0 +1,49 @@
+name: ✨ 功能建议
+description: 提出功能需求或改进建议
+title: "[Feature] "
+labels: ["enhancement"]
+assignees: ["cool2528"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你的建议！请先在现有 Issues 中搜索是否已有相同建议，避免重复。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与当前痛点
+      description: 你在什么场景下遇到了什么不便？请尽量具体（如链接类型、网盘/协议、操作路径）。
+      placeholder: 例如：我想……，但目前只能……
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的方案
+      description: 期望新增/改变的行为是什么样？如有界面草图或参考产品行为可一并说明。
+      placeholder: （描述期望的交互或结果）
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 替代方案
+      description: 目前你是如何绕过这个问题的（设置项、插件、现有功能等）？
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      options:
+        - 核心功能
+        - 下载引擎（HTTP/BT/eD2k）
+        - 网盘插件
+        - 浏览器扩展
+        - 界面与设置
+        - 其他
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 已搜索现有 Issues，确认没有重复建议
+        - label: 我理解建议不一定会被采纳，维护者会评估优先级

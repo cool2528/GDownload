@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 下载与更新记录
+    url: https://github.com/cool2528/GDownload/releases
+    about: 提交前请先确认已更新到最新版本，并查看对应版本的变更说明。

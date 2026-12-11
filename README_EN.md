@@ -228,9 +228,11 @@ The documentation includes:
 - **Custom User-Agent**: Configure HTTP request headers in Advanced Settings to bypass download restrictions on some websites
 - **BT Acceleration**: Add and update Tracker server lists in Settings to boost BitTorrent download speeds
 
-## 🤝 Contributing
+## 🤝 Contributing & Feedback
 
-Contributions are welcome! Feel free to submit a Pull Request or create an Issue.
+Bug reports, feature requests and usage questions are welcome via **Issues** — please use the repository's issue templates (OS, app version, reproduction steps, etc.) so issues can be triaged quickly. Please strip cookies, tokens, email addresses and other sensitive data from logs/screenshots before posting them.
+
+This repository **does not accept external pull requests**: PRs from non-maintainers are closed automatically, please do not resubmit them. Discuss change ideas in an Issue first, or fork the repository for your own use. Commercial licensing enquiries can still be sent via Issues (see the License section below).
 
 ## 📄 License
 
