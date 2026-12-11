@@ -1,6 +1,7 @@
 #pragma once
 #include <atomic>
 #include <future>
+#include <optional>
 #include <vector>
 #include "tracker_sync_gate.h"
 #include <boost/asio.hpp>
@@ -251,7 +252,8 @@ namespace gdl {
 			std::atomic_bool daily_task_timer_is_runing{false};
 			// websocket 是否曾成功连接：用于区分启动时序竞态与运行期真实断连
 			std::atomic_bool ws_ever_connected_{false};
-			boost::asio::executor_work_guard<boost::asio::io_context::executor_type> work_;
+			// 用 optional 包裹：work_guard 本身不可赋值，Uninit 后需在同一对象上重建才能支持重启
+			std::optional<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>> work_;
 			DailyTaskTimer daily_task_timer_;
 			AsyncTimer update_aria2c_tasks_timer_;
 			std::vector<std::thread> worker_threads_;

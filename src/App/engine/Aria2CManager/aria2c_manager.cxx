@@ -723,7 +723,7 @@ namespace gdl {
 				poll_drain_gate_.Reset();
 				tracker_sync_gate_.Reset();
 				io_context_.restart();
-				work_ = boost::asio::make_work_guard(io_context_);
+				work_.emplace(boost::asio::make_work_guard(io_context_));
 				uninited_.store(false);
 				SpawnIoWorkers();
 			}
