@@ -27,6 +27,9 @@ namespace gdl::update {
 		if (!platform_result.ok) return {InstallationStatus::kVerificationFailed, 0, platform_result.error};
 		auto result = launcher_.LaunchAndWait(package, stop_token);
 		if (!result.Succeeded()) return result;
+		// 安装器同步等待完成后才落盘：进程在此之前被杀最多重装同一版本（无害），
+		// 而先落盘后安装失败会把 release_id 永久烧掉。与 LinuxAppImageGate 的先落盘
+		// 顺序不同——其启动器经 exec 交接、返回后本进程代码可能不再执行。
 		const auto latest = rollback_store_.HighestReleaseId();
 		if (!latest.ok) return {InstallationStatus::kRollbackStateFailed, 0, latest.error};
 		const auto persisted = rollback_store_.PersistHighestReleaseId(std::max(latest.value, release_id));
