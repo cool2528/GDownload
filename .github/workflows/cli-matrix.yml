@@ -513,7 +513,7 @@ jobs:
         #   build/Release/bin                    Inno 打包源目录(待签的自有 PE 文件)
         #   build/release/windows_installer.iss  打包脚本(configure 阶段生成)
         if: matrix.target == 'windows' && env.SIGNPATH_ENABLED == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: gdownload-windows-staging-${{ github.run_id }}
           path: |
@@ -589,7 +589,7 @@ jobs:
 
       - name: Upload Build Artifact
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ matrix.target }}-build-${{ github.run_id }}
           path: |
@@ -607,7 +607,7 @@ jobs:
 
       - name: Upload Architecture Artifact (macOS only)
         if: startsWith(matrix.target, 'macos-')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ matrix.artifact_name }}.tar.gz
@@ -736,7 +736,7 @@ jobs:
 
       - name: Upload stage-1 artifact for signing
         id: upload_signstage1
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: gdownload-signstage1-windows-${{ github.run_id }}
           path: ${{ runner.temp }}/signpath-stage1
@@ -810,7 +810,7 @@ jobs:
       # 签名后的文件原地覆盖 build\release 下的产物,随后发布。
       - name: Upload stage-2 installer artifact for signing
         id: upload_signstage2
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: gdownload-signstage2-windows-${{ github.run_id }}
           path: build/release/GDownloader_windows_*.exe
@@ -945,7 +945,7 @@ jobs:
             "GDownload.app"
 
       - name: Upload Universal Build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: macos-universal-dmg
           path: GDownload-Universal.dmg
