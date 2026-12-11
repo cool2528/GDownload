@@ -45,7 +45,7 @@
 >
 > ⚠️ **测试 tag 会劫持更新器端点**：`create-release` 步骤硬编码 `prerelease: false`，任何 tag 都会创建**正式** release 并成为 GitHub 的 `releases/latest` —— 而应用更新器读的正是 `https://api.github.com/repos/cool2528/gdownload/releases/latest`。因此联调 tag 必须用**低于当前正式版本**的纯 `N.N.N` 号（本例 `v0.9.9`，版本比较可挡住降级），并在验证后**立即删除 release + tag**（`gh release delete <tag> --cleanup-tag`）。
 >
-> 另：本次顺带定位并修复了 CI 的 vcpkg 二进制缓存长期失效问题（`x-gha` 后端已被 vcpkg 移除 + `actions/cache` 路径写错导致整包放弃保存），三个工作流（`cli-matrix.yml` / `vcpkg-cache-warm.yml` / `quality-gate.yml`）已统一改用 `files` 后端，详见各工作流内注释。
+> 另：本次顺带定位并修复了 CI 的 vcpkg 二进制缓存长期失效问题（`x-gha` 后端已被 vcpkg 移除 + `actions/cache` 路径写错导致整包放弃保存）。`cli-matrix.yml` 和 `quality-gate.yml` 通过共享的 `setup-vcpkg` action 使用 `files` 后端。
 
 > 注意：审核通过后 SignPath 会**新建一个 OSS 组织**（本例 `GDownload [OSS]`），与申请阶段自建的 Free trial 组织（本例 `06b3e63a-...`）**不是同一个组织**，组织 ID 必须同步更新到仓库 var，且旧组织里的证书/项目/artifact 配置都不会带过来。
 

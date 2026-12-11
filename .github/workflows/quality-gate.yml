@@ -59,7 +59,7 @@ jobs:
           }
           "QTDIR=$qtDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      # 与发版和预热复用 vcpkg 版本、files 后端及缓存生命周期。
+      # 与发版复用 vcpkg 版本、files 后端及缓存生命周期。
       - name: Setup vcpkg
         id: vcpkg
         uses: ./.github/actions/setup-vcpkg
