@@ -38,6 +38,7 @@ add_subdirectory(integration)
 # 解决(vcpkg/Qt 运行时 DLL 由主程序 gdownload 部署到同一目录,测试经 ctest 在全量
 # 构建完成后运行,届时 DLL 已就绪)。
 # ============================================================================
+if(WIN32)
 get_filename_component(QT_TEST_BIN_DIR "${Qt6_DIR}/../../../bin" ABSOLUTE)
 get_filename_component(QT_TEST_PLATFORMS_DIR "${Qt6_DIR}/../../../plugins/platforms" ABSOLUTE)
 # 用静态运行时输出目录(不引用具体 target,避免与"测试目标依赖本部署目标"形成依赖环)
@@ -55,6 +56,11 @@ add_custom_target(qml_ui_test_dlls
         "${_qml_ui_out}/platforms/$<IF:$<CONFIG:Debug>,qoffscreend.dll,qoffscreen.dll>"
     VERBATIM
     COMMENT "Deploying Qt test DLLs once (shared) for qml_ui tests")
+else()
+    # 非 Windows 平台无需部署：Qt 动态库由构建树 rpath 直接加载，offscreen 插件在 Qt 安装目录内。
+    # 此前该目标无条件拷贝 Qt6Testd.dll 等 Windows 文件，Unix 上构建必失败（矩阵扩容时暴露）。
+    add_custom_target(qml_ui_test_dlls)
+endif()
 
 # 所有测试目标依赖统一部署目标:并行构建时部署只跑一次,无文件锁竞争
 set(QML_UI_ALL_TEST_TARGETS
