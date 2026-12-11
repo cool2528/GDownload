@@ -106,6 +106,12 @@ class TstRuntimeBehavior : public QObject {
 		QVERIFY(root);
 		QCOMPARE(page->property("index").toInt(), 2);
 
+		// 预热首次访问的惰性工作区，避免把 Debug 模式下的首次 QML 编译耗时计入稳态切换预算。
+		for (int warmup = 0; warmup < 3; ++warmup) {
+			page->setProperty("index", warmup);
+			QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+		}
+
 		QElapsedTimer switchTimer;
 		switchTimer.start();
 		for (int iteration = 0; iteration < 120; ++iteration) {
