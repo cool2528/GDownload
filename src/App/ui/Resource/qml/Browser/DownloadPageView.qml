@@ -55,32 +55,6 @@ Item {
                 onAddTaskRequested: control.openTaskDialog()
             }
 
-            // 任务搜索：过滤文本统一发给 BrowserManager，三个列表的代理模型同步生效
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: control.pagePadding
-                Layout.rightMargin: control.pagePadding
-                Layout.topMargin: 0
-                Layout.bottomMargin: GTheme.spaceSM
-                spacing: GTheme.spaceSM
-
-                GTextField {
-                    id: taskSearchField
-                    objectName: "taskSearchField"
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("Search tasks by name or link…")
-                    Accessible.name: qsTr("Search tasks")
-                    onTextChanged: BrowserManager.SetTaskSearchText(text)
-                }
-
-                GButton {
-                    text: qsTr("Clear")
-                    visible: taskSearchField.text.length > 0
-                    Accessible.name: text
-                    onClicked: taskSearchField.text = ""
-                }
-            }
-
             // 下载中心摘要条：窄宽改为两列，避免四张指标卡互相遮挡。
             GCard {
                 objectName: "downloadSummaryCard"
@@ -157,7 +131,7 @@ Item {
                     z: control.currentIndex === 0 ? 1 : 0
                     pageType: 0
                     objectName: "downloadPage"
-                    model: BrowserManager.GetFilteredActiveDownloadModel()
+                    model: BrowserManager.GetActiveDownloadModel()
                 }
 
                 // 等待中页面
@@ -169,7 +143,7 @@ Item {
                     z: control.currentIndex === 1 ? 1 : 0
                     pageType: 1
                     objectName: "waitingPage"
-                    model: BrowserManager.GetFilteredWaitingDownloadModel()
+                    model: BrowserManager.GetWaitingDownloadModel()
                 }
 
                 // 已停止页面
@@ -181,7 +155,7 @@ Item {
                     z: control.currentIndex === 2 ? 1 : 0
                     pageType: 2
                     objectName: "completedPage"
-                    model: BrowserManager.GetFilteredStopedDownloadModel()
+                    model: BrowserManager.GetStopedDownloadModel()
                 }
             }
         }
