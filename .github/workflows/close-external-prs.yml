@@ -1,15 +1,16 @@
 name: Close external pull requests
 
 # External PRs are not accepted: PRs from users who are not OWNER/MEMBER/COLLABORATOR
-# are closed automatically with guidance to use Issues instead.
+# are commented on, closed, and locked automatically (same flow as LewisOrton/tailremote).
 # pull_request_target runs in the base-repo context; this workflow never checks out
-# PR code and only closes the PR via gh.
+# PR code and only acts via gh / the GitHub REST API.
 on:
   pull_request_target:
-    types: [opened]
+    types: [opened, reopened]
 
 permissions:
   pull-requests: write
+  issues: write
 
 jobs:
   close-external:
@@ -22,3 +23,9 @@ jobs:
           PR_NUMBER: ${{ github.event.number }}
         run: |
           gh pr close "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --comment "Thank you for your interest! This repository does not accept external pull requests (all changes are planned and submitted by the maintainer), so this PR is closed automatically — please do not resubmit it. Feel free to open an Issue using the templates to discuss your idea, or fork the repository for your own use."
+      - name: Lock PR conversation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/lock"
