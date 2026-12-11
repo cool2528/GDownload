@@ -248,41 +248,9 @@ Control {
                     deleteConfirmDialog.open()
                 }
 
-                // 单任务限速：aria2 的 max-download-limit 按 GID 生效（0=不限速）；
-                // eD2k 任务无 aria2 GID（id 以 ed2k- 前缀），按钮对其隐藏。
-                function applySpeedLimit(bytesPerSecond, label) {
-                    const ok = BrowserManager.ChangeOption(model.taskId,
-                                                           {"max-download-limit": String(bytesPerSecond)})
-                    if (ok)
-                        ToastManager.ShowSuccess(qsTr("Speed limit set to %1").arg(label))
-                    else
-                        ToastManager.ShowError(qsTr("Failed to set speed limit"))
-                }
-
-                Menu {
-                    id: speedLimitMenu
-
-                    MenuItem {
-                        text: qsTr("Unlimited")
-                        onTriggered: taskCard.applySpeedLimit(0, qsTr("Unlimited"))
-                    }
-                    MenuItem {
-                        text: qsTr("256 KB/s")
-                        onTriggered: taskCard.applySpeedLimit(256 * 1024, qsTr("256 KB/s"))
-                    }
-                    MenuItem {
-                        text: qsTr("1 MB/s")
-                        onTriggered: taskCard.applySpeedLimit(1024 * 1024, qsTr("1 MB/s"))
-                    }
-                    MenuItem {
-                        text: qsTr("5 MB/s")
-                        onTriggered: taskCard.applySpeedLimit(5 * 1024 * 1024, qsTr("5 MB/s"))
-                    }
-                    MenuItem {
-                        text: qsTr("10 MB/s")
-                        onTriggered: taskCard.applySpeedLimit(10 * 1024 * 1024, qsTr("10 MB/s"))
-                    }
-                }
+                // 单任务限速菜单为页面级单例（见下方 speedLimitMenu），此处只记录目标任务后弹出；
+                // 避免每个 delegate 都创建 Popup/Menu 对象（壳层全量创建时开销与递归深度都过高，
+                // Windows Debug 视觉测试曾在全壳加载时栈溢出崩溃）。
 
                 width: downloadListView.width - downloadListView.leftMargin - downloadListView.rightMargin
                 height: taskContent.implicitHeight + resolvedPadding * 2
@@ -519,7 +487,10 @@ Control {
                                     width: implicitWidth
                                     height: implicitHeight
                                     Accessible.name: qsTr("Limit download speed for this task")
-                                    onClicked: speedLimitMenu.popup(speedLimitButton)
+                                    onClicked: {
+                                        downloadView.speedLimitTaskId = model.taskId
+                                        speedLimitMenu.popup(speedLimitButton)
+                                    }
                                 }
 
                                 GButton {
@@ -730,6 +701,44 @@ Control {
 
                 }
             }
+        }
+    }
+
+    // 单任务限速（aria2 的 max-download-limit 按 GID 生效，0=不限速）：全页共享一个菜单，
+    // 打开时记下目标任务 id，菜单项统一对该任务调用 ChangeOption。
+    property string speedLimitTaskId: ""
+
+    function applySpeedLimitToCurrent(bytesPerSecond, label) {
+        const ok = BrowserManager.ChangeOption(speedLimitTaskId,
+                                               {"max-download-limit": String(bytesPerSecond)})
+        if (ok)
+            ToastManager.ShowSuccess(qsTr("Speed limit set to %1").arg(label))
+        else
+            ToastManager.ShowError(qsTr("Failed to set speed limit"))
+    }
+
+    Menu {
+        id: speedLimitMenu
+
+        MenuItem {
+            text: qsTr("Unlimited")
+            onTriggered: downloadView.applySpeedLimitToCurrent(0, qsTr("Unlimited"))
+        }
+        MenuItem {
+            text: qsTr("256 KB/s")
+            onTriggered: downloadView.applySpeedLimitToCurrent(256 * 1024, qsTr("256 KB/s"))
+        }
+        MenuItem {
+            text: qsTr("1 MB/s")
+            onTriggered: downloadView.applySpeedLimitToCurrent(1024 * 1024, qsTr("1 MB/s"))
+        }
+        MenuItem {
+            text: qsTr("5 MB/s")
+            onTriggered: downloadView.applySpeedLimitToCurrent(5 * 1024 * 1024, qsTr("5 MB/s"))
+        }
+        MenuItem {
+            text: qsTr("10 MB/s")
+            onTriggered: downloadView.applySpeedLimitToCurrent(10 * 1024 * 1024, qsTr("10 MB/s"))
         }
     }
 

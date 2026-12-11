@@ -145,6 +145,7 @@ jobs:
         # Unix 上 vcpkg debug 库（libgtest 等）不在默认搜索路径（rpath 只覆盖部分目录），
         # 显式把 vcpkg debug/lib 与构建输出目录加进库路径，否则测试可执行文件加载失败。
         env:
+          QT_QPA_PLATFORM: ${{ runner.os == 'Linux' && 'offscreen' || (runner.os == 'macOS' && 'cocoa' || 'windows') }}
           LD_LIBRARY_PATH: ${{ runner.os == 'Linux' && format('{0}/build/vcpkg_installed/x64-linux/debug/lib:{0}/build/vcpkg_installed/x64-linux/debug/lib/manual-link:{0}/build/vcpkg_installed/x64-linux/lib:{0}/build/Debug/bin', github.workspace) || '' }}
           DYLD_LIBRARY_PATH: ${{ runner.os == 'macOS' && format('{0}/build/vcpkg_installed/arm64-osx/debug/lib:{0}/build/vcpkg_installed/arm64-osx/debug/lib/manual-link:{0}/build/vcpkg_installed/arm64-osx/lib:{0}/build/Debug/bin', github.workspace) || '' }}
         run: ctest --test-dir build -C Debug --output-on-failure

@@ -19,6 +19,10 @@ namespace gdl::update {
 		const bool exists = std::filesystem::exists(state_path_, ec);
 		if (ec) return {false, 0, "failed to inspect update rollback state"};
 		if (!exists) return {true, 0, {}};
+		// 路径存在但不是普通文件（目录等）必须失败关闭：Linux 下对目录做 ifstream 读取会抛
+		// ios_base::failure（libstdc++ filebuf underflow），不能靠流状态兜底。
+		if (!std::filesystem::is_regular_file(state_path_, ec) || ec)
+			return {false, 0, "corrupt update rollback state"};
 		std::ifstream input(state_path_, std::ios::binary);
 		if (!input) return {false, 0, "failed to open update rollback state"};
 		std::string text((std::istreambuf_iterator<char>(input)), {});

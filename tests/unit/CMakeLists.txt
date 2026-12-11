@@ -1,6 +1,12 @@
 # 单元测试配置
 cmake_minimum_required(VERSION 3.18)
 
+# utils.mm（ObjC++）只在子目录才被使用：须在本目录显式启用 OBJCXX，
+# 否则生成期报 CMAKE_OBJCXX_COMPILE_OBJECT 未设置。
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
+
 # 添加 GTest（包含 GMock）
 find_package(GTest CONFIG REQUIRED)
 find_package(boost_asio CONFIG REQUIRED)

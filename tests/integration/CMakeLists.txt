@@ -1,6 +1,10 @@
 # 集成测试配置
 cmake_minimum_required(VERSION 3.18)
 
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
+
 # 添加 GTest（包含 GMock）
 find_package(GTest CONFIG REQUIRED)
 

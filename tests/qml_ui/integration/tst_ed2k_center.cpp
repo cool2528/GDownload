@@ -174,8 +174,13 @@ class TstEd2kCenter : public QObject {
 
 		ed2k.AddSharedDir(QStringLiteral("D:/media/movies"));
 		ed2k.AddSharedDir(QStringLiteral("E:/downloads/ed2k"));
-		// 分隔符变体的重复项:QDir::cleanPath 把反斜杠归一为正斜杠后与第一项相同,应被去重
+		// 分隔符变体的重复项应被 QDir::cleanPath 去重：Windows 用反斜杠变体，
+		// Unix 下反斜杠不是分隔符，改用冗余分隔符变体（两平台语义一致）。
+#if defined(Q_OS_WIN)
 		ed2k.AddSharedDir(QStringLiteral("D:\\media\\movies"));
+#else
+		ed2k.AddSharedDir(QStringLiteral("D:/media//movies"));
+#endif
 
 		const QStringList dirs = ed2k.GetSharedDirs();
 		QCOMPARE(dirs.size(), 2);
