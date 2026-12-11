@@ -37,7 +37,7 @@ runs:
         fingerprint=$(
           {
             printf '%s\n' "${ImageOS:-${RUNNER_OS}}" "${ImageVersion:-unknown}" \
-              "${RUNNER_ARCH}" "${QTDIR}" "${VCPKG_REVISION}"
+              "${RUNNER_ARCH}" "${QTDIR:-}" "${VCPKG_REVISION}"
             cmake --version
           } | git hash-object --stdin
         )

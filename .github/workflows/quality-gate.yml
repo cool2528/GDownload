@@ -44,7 +44,7 @@ jobs:
             qt_arch: clang_64
             triplet: arm64-osx
           - os: ubuntu-24.04
-            qt_arch: gcc_64
+            qt_arch: linux_gcc_64
             triplet: x64-linux
     # 冷启动(vcpkg Debug 依赖全量编译)可能超过 60 分钟。此前 45 分钟上限导致
     # 死循环:超时被杀 -> actions/cache 的保存(post)步骤不执行 -> 缓存永远存不上
@@ -76,6 +76,22 @@ jobs:
             throw "QTDIR could not be determined after installing Qt."
           }
           "QTDIR=$qtDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      # Unix 同样导出 QTDIR：setup-vcpkg 的缓存指纹脚本以 set -u 引用 ${QTDIR}，
+      # 未设置会在 Setup vcpkg 阶段直接失败（macOS 首跑实测）。
+      - name: Set QTDIR (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          qt_prefix="${QT_ROOT_DIR:-}"
+          if [ -z "$qt_prefix" ] && [ -n "${Qt6_DIR:-}" ]; then
+            qt_prefix="$(dirname "$(dirname "$Qt6_DIR")")"
+          fi
+          if [ -z "$qt_prefix" ]; then
+            echo "QTDIR could not be determined after installing Qt." >&2
+            exit 1
+          fi
+          echo "QTDIR=$qt_prefix" >> "$GITHUB_ENV"
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'

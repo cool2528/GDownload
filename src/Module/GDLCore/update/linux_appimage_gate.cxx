@@ -41,6 +41,7 @@ namespace gdl::update {
 		// 的“等安装器完成后再落盘”不同，差异源于交接语义，见其注释）。Launch 返回失败
 		// 时恢复落盘前的值；进程在落盘与 Launch 之间被杀的窗口内，该 release_id 会被
 		// 视为已安装而拒绝重装——以防回滚优先于可用性，属刻意取舍（测试锁定此语义）。
+		const auto latest = rollback_store_.HighestReleaseId();
 		if (!latest.ok) return {InstallationStatus::kRollbackStateFailed, 0, latest.error};
 		const auto persisted = rollback_store_.PersistHighestReleaseId(std::max(latest.value, release_id));
 		if (!persisted.ok) return {InstallationStatus::kPersistenceFailed, 0, persisted.error};
