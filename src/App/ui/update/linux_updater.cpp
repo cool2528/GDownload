@@ -439,7 +439,7 @@ namespace gdl {
 					qInfo() << "Update completed successfully";
 					if (progress_callback_) {
 						UpdateProgress progress;
-						progress.stage		= UpdateProgress::Stage::kVerifying;
+						progress.stage		= UpdateProgress::Stage::kInstalling;
 						progress.percentage = 100;
 						progress.message	= "Update completed, preparing to apply update";
 						DispatchProgress(progress);

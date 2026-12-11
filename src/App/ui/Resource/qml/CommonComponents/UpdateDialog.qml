@@ -77,6 +77,22 @@ GDialogShell {
         Qt.openUrlExternally("https://github.com/cool2528/GDownload/releases")
     }
 
+    function cancelUpdate() {
+        if (updating) {
+            UpdateManager.CancelUpdate()
+        }
+        updating = false
+        updateDialog.close()
+    }
+
+    // 外壳关闭按钮 / Esc 关闭时若仍在更新：必须真正取消，否则下载继续、安装器随后自行拉起。
+    onClosed: {
+        if (updating) {
+            UpdateManager.CancelUpdate()
+            updating = false
+        }
+    }
+
     function startUpdate() {
         failureMessage = ""
         if (UpdateManager.StartUpdate()) {
@@ -93,6 +109,11 @@ GDialogShell {
     }
 
     function handleUpdateAvailable(info) {
+        // 更新进行中忽略迟到的“发现新版本”信号（macOS Sparkle 前台重查可能重复发出），
+        // 否则会把进度状态重置回 available 并与正在进行的下载抢同一个对话框。
+        if (updating) {
+            return
+        }
         versionNumber = "v" + info.version
         releaseNotes = info.release_note || ""
         updating = false
@@ -326,11 +347,10 @@ GDialogShell {
                 }
 
                 GButton {
-                    text: qsTr("Cancel")
-                    Layout.preferredWidth: 80
-                    visible: !updateDialog.updating
+                    text: updateDialog.updating ? qsTr("Cancel Update") : qsTr("Cancel")
+                    Layout.preferredWidth: updateDialog.updating ? 130 : 80
                     Accessible.name: text
-                    onClicked: updateDialog.close()
+                    onClicked: updateDialog.cancelUpdate()
                 }
 
                 GButton {
@@ -376,11 +396,10 @@ GDialogShell {
                     spacing: GTheme.spaceSM
 
                     GButton {
-                        text: qsTr("Cancel")
+                        text: updateDialog.updating ? qsTr("Cancel Update") : qsTr("Cancel")
                         Layout.fillWidth: true
-                        visible: !updateDialog.updating
                         Accessible.name: text
-                        onClicked: updateDialog.close()
+                        onClicked: updateDialog.cancelUpdate()
                     }
 
                     GButton {

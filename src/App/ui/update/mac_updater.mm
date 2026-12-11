@@ -34,6 +34,11 @@
 - (void)updater:(SPUUpdater*)updater didFindValidUpdate:(SUAppcastItem*)item {
 	NSLog(@"Found update: %@", [item versionString]);
 	NSLog(@"Current version: %@", [self currentVersion]);
+
+	// 更新进行中忽略迟到的“发现更新”回调，避免其重置正在下载的自定义对话框状态
+	if (_updateInProgress) {
+		return;
+	}
 	
 	if (_checkCallback) {
 		// 版本信息
@@ -194,6 +199,9 @@ namespace gdl {
 					};
 					[delegate_ setProgressCallback:objcProgressCallback];
 					[delegate_ setUpdateInProgress:YES];
+					// 前台检查会再次触发 didFindValidUpdate：先清掉检查回调，防止它重复
+					// 发出 updateAvailable 重置自定义对话框（下载/安装进度走 progressCallback）
+					[delegate_ setCheckCallback:nil];
 					[[updater_ updater] checkForUpdates];
 					return true;
 				}
