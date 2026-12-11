@@ -1,7 +1,17 @@
-# Keep SHA-pinned GitHub Actions up to date via weekly PRs.
+# Keep SHA-pinned GitHub Actions up to date without flooding the maintainer:
+# - semver-major bumps are IGNORED (reviewed manually on purpose; they generated
+#   one PR + notification email per action)
+# - minor/patch updates are grouped into a single monthly PR
 version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
