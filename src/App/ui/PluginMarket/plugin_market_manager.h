@@ -19,6 +19,9 @@ namespace gdl {
 			// 市场列表模型：暴露每个插件的元数据 + 本地状态给 QML
 			class PluginMarketModel : public QAbstractListModel {
 				Q_OBJECT
+
+			   public:
+				// Roles 需为 public：过滤代理（PluginMarketFilterProxy）要按角色取行数据
 				enum Roles {
 					NameRole = Qt::UserRole + 1,
 					DisplayNameRole,
