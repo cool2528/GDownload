@@ -13,6 +13,11 @@ add_executable(gdownload_integration_tests
 )
 
 # 链接必要的库
+# utils.cxx 在 __APPLE__ 分支调用 utils.mm 中的符号（setTaskbarProgress 等），测试目标须一并编译
+if(APPLE)
+    target_sources(gdownload_integration_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/App/ui/utils/utils.mm)
+    target_link_libraries(gdownload_integration_tests PRIVATE "-framework Cocoa")
+endif()
 target_link_libraries(gdownload_integration_tests
     PRIVATE
     GTest::gtest

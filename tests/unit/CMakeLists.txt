@@ -37,6 +37,11 @@ add_executable(gdownload_unit_tests
 )
 
 # 链接必要的库
+# utils.cxx 在 __APPLE__ 分支调用 utils.mm 中的符号（setTaskbarProgress 等），测试目标须一并编译
+if(APPLE)
+    target_sources(gdownload_unit_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/App/ui/utils/utils.mm)
+    target_link_libraries(gdownload_unit_tests PRIVATE "-framework Cocoa")
+endif()
 target_link_libraries(gdownload_unit_tests
     PRIVATE
     GTest::gtest
@@ -199,6 +204,11 @@ add_executable(gdownload_ed2k_persistence_tests
     ${CMAKE_SOURCE_DIR}/src/App/ui/utils/utils.cxx
 )
 find_package(cpr CONFIG REQUIRED)
+# utils.cxx 在 __APPLE__ 分支调用 utils.mm 中的符号（setTaskbarProgress 等），测试目标须一并编译
+if(APPLE)
+    target_sources(gdownload_ed2k_persistence_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/App/ui/utils/utils.mm)
+    target_link_libraries(gdownload_ed2k_persistence_tests PRIVATE "-framework Cocoa")
+endif()
 find_package(LibtorrentRasterbar CONFIG REQUIRED)
 find_package(pugixml CONFIG REQUIRED)
 find_package(RapidJSON CONFIG REQUIRED)
