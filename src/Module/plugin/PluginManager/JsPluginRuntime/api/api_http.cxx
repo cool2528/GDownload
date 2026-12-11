@@ -472,15 +472,16 @@ namespace gdl {
 										session.SetBody(cpr::Body{body});
 									}
 								}
-								session.SetWriteCallback(
-									[&hop_body, &hop_too_large](char* data, size_t size) -> bool {
-										if (hop_body.size() + size > kMaxBodySize) {
+								// 新版 cpr 的 WriteCallback 为回调包装类，签名是 (string_view, userdata)
+								session.SetWriteCallback(cpr::WriteCallback{
+									[&hop_body, &hop_too_large](std::string_view data, intptr_t) -> bool {
+										if (hop_body.size() + data.size() > kMaxBodySize) {
 											hop_too_large = true;
 											return false;
 										}
-										hop_body.append(data, size);
+										hop_body.append(data);
 										return true;
-									});
+									}});
 								response = current_post ? session.Post() : session.Get();
 							}
 							response.text = std::move(hop_body);
