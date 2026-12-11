@@ -17,7 +17,7 @@ jobs:
     # 非 OWNER/MEMBER/COLLABORATOR 提交的 PR 都会走本 job，本身极快；超时仅防挂死
     timeout-minutes: 5
     if: ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Close PR with guidance
         env:

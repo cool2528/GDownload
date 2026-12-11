@@ -4,6 +4,8 @@ name: Quality Gate
 # - push 只监听 develop:本仓库工作流是 develop 测试后 fast-forward 合入 main,
 #   main 收到的每个 commit 都已在 develop 跑过同一套测试,再跑一遍纯属重复
 # - 纯文档变更(paths-ignore)不触发,省去无意义的完整构建
+# - 测试矩阵覆盖 Windows/macOS/Linux 三平台 Debug 构建（此前只有 Windows:
+#   平台代码 os_linux/os_msc.mm 等要到发版打 tag 时才第一次被编译验证）
 on:
   push:
     branches:
@@ -27,8 +29,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows-debug-tests:
-    runs-on: windows-latest
+  debug-tests:
+    # runner 固定版本（不用 -latest）：镜像滚动升级会悄悄改变工具链/SDK，
+    # 发版与测试环境必须可复现（windows-2025 与当下的 windows-latest 为同一镜像）
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            qt_arch: win64_msvc2022_64
+            triplet: x64-windows
+          - os: macos-26
+            qt_arch: clang_64
+            triplet: arm64-osx
+          - os: ubuntu-24.04
+            qt_arch: gcc_64
+            triplet: x64-linux
     # 冷启动(vcpkg Debug 依赖全量编译)可能超过 60 分钟。此前 45 分钟上限导致
     # 死循环:超时被杀 -> actions/cache 的保存(post)步骤不执行 -> 缓存永远存不上
     # -> 下次依旧全冷 -> 再超时。放宽到 90 分钟让首次运行得以完成并写入缓存,
@@ -47,10 +64,11 @@ jobs:
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
         with:
           version: 6.10.1
-          arch: win64_msvc2022_64
+          arch: ${{ matrix.qt_arch }}
           modules: qt3d qtimageformats qtwebsockets qt5compat qtshadertools
 
-      - name: Set QTDIR
+      - name: Set QTDIR (Windows)
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $qtDir = if ($env:QT_ROOT_DIR) { $env:QT_ROOT_DIR } else { Split-Path (Split-Path $env:Qt6_DIR -Parent) -Parent }
@@ -59,28 +77,50 @@ jobs:
           }
           "QTDIR=$qtDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libdrm-dev libappimage-dev libxdg-basedir-dev xdg-utils-cxx xdg-utils-cxx-dev mesa-common-dev build-essential libssl-dev autoconf automake libtool wget vim-common desktop-file-utils pkgconf libgpgme-dev libglib2.0-dev libcairo2-dev librsvg2-dev libfuse-dev git libcurl4-openssl-dev argagg-dev libgcrypt20-dev libboost-dev liblzma-dev libzstd-dev zlib1g-dev libarchive-dev libx11-dev libxpm-dev ninja-build libxkbcommon-dev libxkbcommon-x11-0 libxkbcommon-x11-dev xkb-data libegl1 libfontconfig1-dev libdbus-1-dev
+
+      - name: Install macOS tools
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
       # 与发版复用 vcpkg 版本、files 后端及缓存生命周期。
       - name: Setup vcpkg
         id: vcpkg
         uses: ./.github/actions/setup-vcpkg
         with:
-          triplet: x64-windows
+          triplet: ${{ matrix.triplet }}
 
       # 有意不用 sccache(GHA 后端): 其按编译对象产生的上千碎片缓存条目会在
       # 10GB 仓库共享配额下把 vcpkg-* 大缓存 LRU 逐出(v2.2.1 发版实测), 导致
       # 发版构建全量冷编。/Z7(Embedded)与 CMP0141 设置保留, 与历史构建保持一致
       - name: Setup MSVC Developer Command Prompt
+        if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
         with:
           arch: x64
 
-      - name: Configure Debug tests
+      - name: Configure Debug tests (Windows)
+        if: runner.os == 'Windows'
         shell: cmd
         run: |
           where cl
           set "CC=cl"
           set "CXX=cl"
           cmake ${{ steps.vcpkg.outputs.vcpkg-cmake-config }} -B build -S %GITHUB_WORKSPACE% -GNinja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH=%QTDIR% -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_CXX_FLAGS="-D_WIN32_WINNT=0x0A00" -DBUILD_TESTS=ON -DGDL_UI_GENERATE_TRANSLATIONS=OFF -DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
+
+      - name: Configure Debug tests (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          qt_prefix="${QT_ROOT_DIR:-}"
+          if [ -z "$qt_prefix" ] && [ -n "${Qt6_DIR:-}" ]; then
+            qt_prefix="$(dirname "$(dirname "$Qt6_DIR")")"
+          fi
+          cmake ${{ steps.vcpkg.outputs.vcpkg-cmake-config }} -B build -S "$GITHUB_WORKSPACE" -GNinja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$qt_prefix" -DBUILD_TESTS=ON -DGDL_UI_GENERATE_TRANSLATIONS=OFF
 
       - name: Build Debug
         run: cmake --build build --config Debug --parallel
@@ -92,7 +132,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: qml-ui-${{ github.run_id }}
+          name: qml-ui-${{ github.run_id }}-${{ matrix.os }}
           path: build/test_artifacts/qml_ui
           if-no-files-found: warn
           retention-days: 14

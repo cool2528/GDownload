@@ -23,7 +23,7 @@ concurrency:
 jobs:
   validate-release-inputs:
     if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -68,7 +68,7 @@ jobs:
 
   # 生产证书就绪前默认发布未签名 Windows 包；测试策略不用于发布。
   resolve-windows-signing:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       enabled: ${{ steps.signing.outputs.enabled }}
@@ -102,7 +102,7 @@ jobs:
   create-release:
     needs: validate-release-inputs
     if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       # 预发布 tag 不生成更新清单，见 release-update-manifests 作业
@@ -217,7 +217,7 @@ jobs:
             release_glob: release_artifacts/linux/*.AppImag*
             cmake_extra: ""
           - target: macos-arm64
-            os: macos-latest
+            os: macos-26
             qt_version: 6.10.1
             qt_arch: clang_64
             vcpkg_triplet: arm64-osx-release
@@ -227,7 +227,7 @@ jobs:
             release_glob: release_artifacts/macos-arm64/*.dmg
             cmake_extra: "-DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang"
           - target: macos-x64
-            os: macos-latest
+            os: macos-26
             qt_version: 6.10.1
             qt_arch: clang_64
             vcpkg_triplet: x64-osx-release
@@ -237,7 +237,7 @@ jobs:
             release_glob: release_artifacts/macos-x64/*.dmg
             cmake_extra: "-DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang"
           - target: windows
-            os: windows-latest
+            os: windows-2025
             qt_version: 6.10.1
             qt_arch: win64_msvc2022_64
             vcpkg_triplet: x64-windows-release
@@ -333,15 +333,21 @@ jobs:
         run: |
           mkdir -p tools
           cd tools
+          # 钉版 + SHA-256 校验：此前用 continuous 滚动版且无校验，上游一次构建变动会悄悄进发版产物。
+          # appimagetool 钉 v12：最后一个使用正式 asset 命名的稳定版（v13 起改名 obsolete-*，
+          # continuous 为新版重写工具；切换到新版打包需单独在 Linux runner 验证产物后再升级）。
           if [ ! -f linuxdeploy-x86_64.AppImage ]; then
-            wget -c "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
+            wget -c -O linuxdeploy-x86_64.AppImage "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage"
           fi
           if [ ! -f linuxdeploy-plugin-qt-x86_64.AppImage ]; then
-            wget -c "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+            wget -c -O linuxdeploy-plugin-qt-x86_64.AppImage "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage"
           fi
           if [ ! -f appimagetool-x86_64.AppImage ]; then
-            wget -c "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
+            wget -c -O appimagetool-x86_64.AppImage "https://github.com/AppImage/AppImageKit/releases/download/12/appimagetool-x86_64.AppImage"
           fi
+          echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage" | sha256sum -c -
+          echo "15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724  linuxdeploy-plugin-qt-x86_64.AppImage" | sha256sum -c -
+          echo "d918b4df547b388ef253f3c9e7f6529ca81a885395c31f619d9aaf7030499a13  appimagetool-x86_64.AppImage" | sha256sum -c -
           chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage appimagetool-x86_64.AppImage
           sudo ln -sf $(pwd)/linuxdeploy-x86_64.AppImage /usr/bin/linuxdeploy
           sudo ln -sf $(pwd)/linuxdeploy-plugin-qt-x86_64.AppImage /usr/bin/linuxdeploy-plugin-qt
@@ -644,7 +650,7 @@ jobs:
       startsWith(github.ref, 'refs/tags/') &&
       needs.build.result == 'success' &&
       needs.resolve-windows-signing.outputs.enabled == 'true'
-    runs-on: windows-latest
+    runs-on: windows-2025
     # 两次人工审批各留 60 分钟, 加上构建与打包开销, 上限远高于默认 360 分钟无必要,
     # 这里显式声明以便日后调整审批窗口时有单一可见位置。
     timeout-minutes: 240
@@ -883,7 +889,7 @@ jobs:
     if: |
       !cancelled() &&
       (needs.build.result == 'success')
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -971,7 +977,7 @@ jobs:
       needs.build.result == 'success' &&
       (needs.sign-windows.result == 'success' || needs.sign-windows.result == 'skipped') &&
       needs.create-release.outputs.prerelease != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout
