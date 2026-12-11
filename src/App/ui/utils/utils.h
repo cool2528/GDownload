@@ -24,7 +24,7 @@ namespace gdl {
 				QML_AUTO_PROPERTY_V(QString, serverList, "")
 			   public:
 				~UtilsToolsManager() override;
-#if defined(__APPLE__)
+#if defined(__APPLE__) && !defined(GDL_UTILS_DISABLE_QML_INTEGRATION)
 				Q_INVOKABLE void HideMacOsxWindowStandardButtons(QQuickWindow* window);
 #endif
                 Q_INVOKABLE bool SetClipboardText(const QString& text);

@@ -126,10 +126,7 @@ namespace gdl {
                 return content;
             }
 
-#if defined(__APPLE__)
-			// 定义须与头文件声明的守卫一致（仅 __APPLE__）：moc 在所有编译本头文件的
-			// 目标中引用该方法，若此处再叠加 GDL_UTILS_DISABLE_QML_INTEGRATION，
-			// 测试目标（定义了该宏）链接时就会缺符号。
+#if defined(__APPLE__) && !defined(GDL_UTILS_DISABLE_QML_INTEGRATION)
 			void UtilsToolsManager::HideMacOsxWindowStandardButtons(QQuickWindow* window) {
 				if (window) {
 					hideWindowStandardButtons(window->winId());
