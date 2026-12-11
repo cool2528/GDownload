@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.3.0
+
+### Downloads and Plugin Market / 下载与插件市场
+
+- Add task search filtering, per-task speed limit presets (quick cycling button), and BitTorrent sequential download support. / 新增下载任务搜索过滤、单任务限速预设（快捷循环切换）以及 BT 顺序下载支持。
+- Add search and category filtering to the Plugin Market page. / 插件市场页面新增搜索与分类过滤。
+- Lazy-load non-initial workspaces (`DownloadPageView`, `SettingsPageView`, `Ed2kCenterPage`) on first visit to reduce startup overhead. / 非首屏工作区改为首次访问时惰性加载，降低启动开销。
+- Route token input fields to the masked single-line editor. / Token 类输入框统一路由到掩码单行编辑器。
+
+### Engine, Update and Stability / 引擎、更新与稳定性
+
+- Apply downloaded Linux updates properly and allow cancelling in-progress updates. / 修复 Linux 更新应用流程，并支持取消进行中的更新。
+- Harden RPC, PubSub (non-blocking unsubscribe), plugin HTTP callbacks, folder expansion, zip extraction size caps, and engine restart (`asio` work guard). / 加固 RPC、PubSub（非阻塞取消订阅）、插件 HTTP 回调、目录展开、zip 解压体积上限校验以及引擎重启时的 `asio` work guard 处理。
+
 ## v2.2.2
 
 ### Downloads and Settings / 下载与设置
