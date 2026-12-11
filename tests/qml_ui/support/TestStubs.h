@@ -826,11 +826,16 @@ class TestUpdateManager : public QObject {
    public:
 	explicit TestUpdateManager(QObject* parent = nullptr) : QObject(parent) {}
 	Q_INVOKABLE bool StartUpdate() { return false; }
+	Q_INVOKABLE void CancelUpdate() { ++cancel_count_; }
+	int cancelCount() const { return cancel_count_; }
 
    Q_SIGNALS:
 	void updateAvailable(const QVariantMap& info);
 	void updateProgress(const QVariantMap& progress);
 	void updateFinished(bool success);
+
+	   private:
+	int cancel_count_{0};
 };
 
 // UtilsToolsManager 桩:HideMacOsxWindowStandardButtons 等空实现

@@ -122,8 +122,9 @@ ColumnLayout {
                         return selectEditor
                     if (fieldRow.fieldType === "number")
                         return numberEditor
-                    if (fieldRow.fieldType === "textarea")
+                    if (fieldRow.fieldType === "textarea" && fieldRow.modelData.role !== "token")
                         return textareaEditor
+                    // token 类 textarea（Cookie 等）TextArea 无 echoMode 可打码，改走单行密码编辑器
                     return textEditor
                 }
             }
@@ -190,8 +191,6 @@ ColumnLayout {
                 TextArea {
                     readonly property var editorValue: text
                     text: String(fieldRow.initialValue())
-                    // token 类字段（Cookie 等）即便是 textarea 也打码，与单行 password 字段一致
-                    echoMode: (fieldRow.fieldType === "password" || fieldRow.modelData.role === "token") ? TextInput.Password : TextInput.Normal
                     wrapMode: TextEdit.WrapAnywhere
                     selectByMouse: true
                     implicitHeight: 96
