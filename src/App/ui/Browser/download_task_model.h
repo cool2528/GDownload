@@ -1,5 +1,6 @@
 #pragma once
 #include <QAbstractListModel>
+#include <QSortFilterProxyModel>
 #include <QVector>
 #include <algorithm>
 #include <deque>
@@ -564,6 +565,22 @@ namespace gdl {
 				std::deque<QString> remove_order_;  // 墓碑插入顺序，配合上限做 FIFO 淘汰（M2）
 				static constexpr int kMaxTombstones = 512;
 				mutable std::mutex mutex_;
+			};
+
+			// 任务列表搜索过滤代理：按文件名/链接/保存路径不区分大小写子串匹配。
+			// 独立代理层过滤，避免侵入源模型内部索引（进度更新 1Hz，重排源模型风险高）。
+			class DownloadTaskFilterProxy : public QSortFilterProxyModel {
+				Q_OBJECT
+
+			   public:
+				explicit DownloadTaskFilterProxy(QObject* parent = nullptr);
+				void SetSearchText(const QString& text);
+
+			   protected:
+				bool filterAcceptsRow(int source_row, const QModelIndex& source_parent) const override;
+
+			   private:
+				QString search_text_;
 			};
 		}  // namespace browser
 	}  // namespace ui

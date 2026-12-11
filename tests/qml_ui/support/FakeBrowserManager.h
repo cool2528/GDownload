@@ -130,6 +130,10 @@ class FakeBrowserManager : public QObject {
 	Q_INVOKABLE QObject* GetActiveDownloadModel() { return nullptr; }
 	Q_INVOKABLE QObject* GetStopedDownloadModel() { return nullptr; }
 	Q_INVOKABLE QObject* GetWaitingDownloadModel() { return nullptr; }
+	Q_INVOKABLE QObject* GetFilteredActiveDownloadModel() { return nullptr; }
+	Q_INVOKABLE QObject* GetFilteredWaitingDownloadModel() { return nullptr; }
+	Q_INVOKABLE QObject* GetFilteredStopedDownloadModel() { return nullptr; }
+	Q_INVOKABLE void SetTaskSearchText(const QString& text) { Q_UNUSED(text); }
 	Q_INVOKABLE void OpenFileLocation(const QString& file_path) { Q_UNUSED(file_path); }
 	Q_INVOKABLE QVariant RemoveStopTask(const QString& gid, bool is_remove_file = true) {
 		record(QStringLiteral("RemoveStopTask"), {QVariant(gid), is_remove_file});

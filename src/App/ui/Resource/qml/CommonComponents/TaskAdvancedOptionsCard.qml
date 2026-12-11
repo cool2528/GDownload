@@ -20,6 +20,7 @@ GCard {
     property alias trackerUrlsText: trackerUrls.text
     property alias dhtSwitch: enableDhtSwitch
     property alias dhtEnabled: enableDhtSwitch.checked
+    property alias sequentialEnabled: sequentialSwitch.checked
     property alias peerLimitSpinner: peerLimit
     property alias peerLimitValue: peerLimit.value
     property alias encryptionField: encryptionSelector
@@ -71,6 +72,7 @@ GCard {
             options["bt-tracker"] = trackers.join(",")
 
         options["enable-dht"] = enableDhtSwitch.checked ? "true" : "false"
+        options["bt-sequential-download"] = sequentialSwitch.checked ? "true" : "false"
         options["bt-max-peers"] = String(peerLimit.value)
 
         // aria2 separates encrypted-handshake requirements from payload encryption.
@@ -335,6 +337,17 @@ GCard {
                         text: qsTr("Enable DHT peer discovery")
                         checked: SettingsManager.qEnableDht
                         Accessible.name: qsTr("Enable DHT peer discovery")
+                    }
+
+                    GButtonSwitch {
+                        id: sequentialSwitch
+                        objectName: "taskTorrentSequentialSwitch"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredHeight: advancedCard.torrentFieldHeight
+                        text: qsTr("Sequential download (first pieces first)")
+                        Accessible.name: qsTr("Sequential download")
+                        Accessible.description: qsTr("Download pieces in order for in-order preview or playback")
                     }
                 }
 

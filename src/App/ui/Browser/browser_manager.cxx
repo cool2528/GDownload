@@ -208,6 +208,30 @@ namespace gdl {
 				return waiting_model_.get();
 			}
 
+			DownloadTaskFilterProxy* BrowserManagerImpl::GetFilteredActiveDownloadModel() {
+				return active_filter_proxy_.get();
+			}
+
+			DownloadTaskFilterProxy* BrowserManagerImpl::GetFilteredWaitingDownloadModel() {
+				return waiting_filter_proxy_.get();
+			}
+
+			DownloadTaskFilterProxy* BrowserManagerImpl::GetFilteredStopedDownloadModel() {
+				return stopped_filter_proxy_.get();
+			}
+
+			void BrowserManagerImpl::SetTaskSearchText(const QString& text) {
+				if (active_filter_proxy_) {
+					active_filter_proxy_->SetSearchText(text);
+				}
+				if (waiting_filter_proxy_) {
+					waiting_filter_proxy_->SetSearchText(text);
+				}
+				if (stopped_filter_proxy_) {
+					stopped_filter_proxy_->SetSearchText(text);
+				}
+			}
+
 			bool BrowserManagerImpl::AddHttpTask(const QVariantList& urls, const QVariantMap& options) {
 				std::unordered_multimap<std::string, std::string> opt;
 				for (auto it = options.cbegin(); it != options.cend(); ++it) {
@@ -1358,6 +1382,12 @@ namespace gdl {
 				active_model_  = std::make_unique<DownloadTaskModel>();
 				waiting_model_ = std::make_unique<DownloadTaskModel>();
 				stopped_model_  = std::make_unique<DownloadTaskModel>();
+				active_filter_proxy_  = std::make_unique<DownloadTaskFilterProxy>();
+				waiting_filter_proxy_ = std::make_unique<DownloadTaskFilterProxy>();
+				stopped_filter_proxy_ = std::make_unique<DownloadTaskFilterProxy>();
+				active_filter_proxy_->setSourceModel(active_model_.get());
+				waiting_filter_proxy_->setSourceModel(waiting_model_.get());
+				stopped_filter_proxy_->setSourceModel(stopped_model_.get());
 				connect(
 					this, &BrowserManagerImpl::sigUpdateTasksMessage, this,
 					[this](const DownloadTaskInfo& task_info) {

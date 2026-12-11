@@ -309,6 +309,37 @@ namespace gdl {
 				}
 			}
 
+			// ---------------- DownloadTaskFilterProxy ----------------
+
+			DownloadTaskFilterProxy::DownloadTaskFilterProxy(QObject* parent) : QSortFilterProxyModel(parent) {
+				setFilterCaseSensitivity(Qt::CaseInsensitive);
+			}
+
+			void DownloadTaskFilterProxy::SetSearchText(const QString& text) {
+				const QString trimmed = text.trimmed();
+				if (trimmed == search_text_) {
+					return;
+				}
+				search_text_ = trimmed;
+				invalidateFilter();
+			}
+
+			bool DownloadTaskFilterProxy::filterAcceptsRow(int source_row, const QModelIndex& source_parent) const {
+				if (search_text_.isEmpty()) {
+					return true;
+				}
+				const auto idx = sourceModel()->index(source_row, 0, source_parent);
+				if (!idx.isValid()) {
+					return false;
+				}
+				const QString haystack = QStringLiteral("%1\n%2\n%3")
+											 .arg(idx.data(DownloadTaskModel::kTaskFileName).toString(),
+												  idx.data(DownloadTaskModel::kTaskDownloadLink).toString(),
+												  idx.data(DownloadTaskModel::kTaskSavePath).toString());
+				return haystack.contains(search_text_, Qt::CaseInsensitive);
+			}
+
+
 		}  // namespace browser
 	}  // namespace ui
 }  // namespace gdl

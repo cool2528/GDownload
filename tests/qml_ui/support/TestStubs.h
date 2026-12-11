@@ -456,6 +456,15 @@ class TestBrowserManager : public QObject {
 	Q_INVOKABLE QObject* GetActiveDownloadModel() { return &active_model_; }
 	Q_INVOKABLE QObject* GetWaitingDownloadModel() { return &waiting_model_; }
 	Q_INVOKABLE QObject* GetStopedDownloadModel() { return &stopped_model_; }
+	Q_INVOKABLE QObject* GetFilteredActiveDownloadModel() { return &active_model_; }
+	Q_INVOKABLE QObject* GetFilteredWaitingDownloadModel() { return &waiting_model_; }
+	Q_INVOKABLE QObject* GetFilteredStopedDownloadModel() { return &stopped_model_; }
+	Q_INVOKABLE void SetTaskSearchText(const QString& text) { Q_UNUSED(text); }
+	Q_INVOKABLE bool ChangeOption(const QString& gid, const QVariantMap& options) {
+		Q_UNUSED(gid)
+		Q_UNUSED(options)
+		return true;
+	}
 	Q_INVOKABLE void SyncTrackersServerlist() {}
 	Q_INVOKABLE bool RetryTask(const QString& gid) {
 		Q_UNUSED(gid);

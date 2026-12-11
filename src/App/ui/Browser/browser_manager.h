@@ -43,6 +43,12 @@ namespace gdl {
 
 				Q_INVOKABLE DownloadTaskModel* GetWaitingDownloadModel() override;
 
+				// 搜索过滤后的任务模型（供 QML 列表绑定）与统一搜索文本入口
+				Q_INVOKABLE DownloadTaskFilterProxy* GetFilteredActiveDownloadModel();
+				Q_INVOKABLE DownloadTaskFilterProxy* GetFilteredWaitingDownloadModel();
+				Q_INVOKABLE DownloadTaskFilterProxy* GetFilteredStopedDownloadModel();
+				Q_INVOKABLE void SetTaskSearchText(const QString& text);
+
                 Q_INVOKABLE bool AddHttpTask(const QVariantList& urls, const QVariantMap& options) override;
 
                 Q_INVOKABLE bool AddTorrentTask(const QString& tarrent, const QVariantMap& options) override;
@@ -157,6 +163,11 @@ namespace gdl {
 				std::unique_ptr<DownloadTaskModel> active_model_{nullptr};
 				std::unique_ptr<DownloadTaskModel> stopped_model_{nullptr};
 				std::unique_ptr<DownloadTaskModel> waiting_model_{nullptr};
+				// 搜索过滤代理（目标模型供 QML 绑定，源模型仍供 C++ 内部使用；
+				// 声明在源模型之后，保证析构顺序为代理先于源模型）
+				std::unique_ptr<DownloadTaskFilterProxy> active_filter_proxy_{nullptr};
+				std::unique_ptr<DownloadTaskFilterProxy> waiting_filter_proxy_{nullptr};
+				std::unique_ptr<DownloadTaskFilterProxy> stopped_filter_proxy_{nullptr};
                 engine::Subscription aria2_responce_subcription_{nullptr};
                 engine::Subscription aria2_active_progress_subcription_{nullptr};
 				engine::Subscription aria2_sync_server_list_subcription_{nullptr};

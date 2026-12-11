@@ -248,6 +248,42 @@ Control {
                     deleteConfirmDialog.open()
                 }
 
+                // 单任务限速：aria2 的 max-download-limit 按 GID 生效（0=不限速）；
+                // eD2k 任务无 aria2 GID（id 以 ed2k- 前缀），按钮对其隐藏。
+                function applySpeedLimit(bytesPerSecond, label) {
+                    const ok = BrowserManager.ChangeOption(model.taskId,
+                                                           {"max-download-limit": String(bytesPerSecond)})
+                    if (ok)
+                        ToastManager.ShowSuccess(qsTr("Speed limit set to %1").arg(label))
+                    else
+                        ToastManager.ShowError(qsTr("Failed to set speed limit"))
+                }
+
+                Menu {
+                    id: speedLimitMenu
+
+                    MenuItem {
+                        text: qsTr("Unlimited")
+                        onTriggered: taskCard.applySpeedLimit(0, qsTr("Unlimited"))
+                    }
+                    MenuItem {
+                        text: qsTr("256 KB/s")
+                        onTriggered: taskCard.applySpeedLimit(256 * 1024, qsTr("256 KB/s"))
+                    }
+                    MenuItem {
+                        text: qsTr("1 MB/s")
+                        onTriggered: taskCard.applySpeedLimit(1024 * 1024, qsTr("1 MB/s"))
+                    }
+                    MenuItem {
+                        text: qsTr("5 MB/s")
+                        onTriggered: taskCard.applySpeedLimit(5 * 1024 * 1024, qsTr("5 MB/s"))
+                    }
+                    MenuItem {
+                        text: qsTr("10 MB/s")
+                        onTriggered: taskCard.applySpeedLimit(10 * 1024 * 1024, qsTr("10 MB/s"))
+                    }
+                }
+
                 width: downloadListView.width - downloadListView.leftMargin - downloadListView.rightMargin
                 height: taskContent.implicitHeight + resolvedPadding * 2
                 padding: downloadView.compactLayout ? GTheme.spaceSM : GTheme.spaceMD
@@ -470,6 +506,20 @@ Control {
                                     width: implicitWidth
                                     height: implicitHeight
                                     onClicked: BrowserManager.UnpauseTask(0, model.taskId)
+                                }
+
+                                GButton {
+                                    id: speedLimitButton
+                                    objectName: "btnTaskSpeedLimit"
+                                    visible: (taskCard.activeTask || taskCard.waitingTask || taskCard.pausedTask)
+                                             && !String(model.taskId || "").startsWith("ed2k-")
+                                    text: qsTr("Speed")
+                                    iconName: "lightning"
+                                    size: "small"
+                                    width: implicitWidth
+                                    height: implicitHeight
+                                    Accessible.name: qsTr("Limit download speed for this task")
+                                    onClicked: speedLimitMenu.popup(speedLimitButton)
                                 }
 
                                 GButton {
