@@ -45,7 +45,7 @@ runs:
 
     - name: Restore vcpkg binary cache
       id: binary-cache
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ github.workspace }}/vcpkg_cache
         key: vcpkg-v2-${{ inputs.triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'custom-triplets/**', 'vcpkg-ports/**', '.github/actions/setup-vcpkg/**') }}-${{ steps.cache-config.outputs.fingerprint }}
@@ -55,7 +55,7 @@ runs:
           vcpkg-${{ inputs.triplet }}-
 
     - name: Checkout pinned vcpkg
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: microsoft/vcpkg
         ref: ${{ inputs.revision }}
@@ -98,7 +98,7 @@ runs:
     - name: Save vcpkg binary cache
       if: success() && steps.binary-cache.outputs.cache-hit != 'true'
       continue-on-error: true
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ github.workspace }}/vcpkg_cache
         key: ${{ steps.binary-cache.outputs.cache-primary-key }}

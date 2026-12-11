@@ -129,15 +129,10 @@ cmake --build --preset windows-debug-user   # Windows
 
 1. **Using CMake Presets (Recommended)**
 
-   Edit `CMakeUserPresets.json` with your paths:
-   ```json
-   {
-     "name": "windows-msvc-user",
-     "environment": {
-       "VCPKG_ROOT": "D:\\tools\\vcpkg",
-       "QTDIR": "C:\\Qt\\6.10.1\\msvc2019_64"
-     }
-   }
+   Copy the example user presets and edit the paths in it:
+   ```powershell
+   Copy-Item CMakeUserPresets.json.example CMakeUserPresets.json
+   # then edit VCPKG_ROOT / QTDIR in CMakeUserPresets.json to your local paths
    ```
 
    Then execute:

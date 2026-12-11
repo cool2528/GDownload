@@ -129,15 +129,10 @@ cmake --build --preset windows-debug-user   # Windows
 
 1. **使用 CMake Presets（推荐）**
 
-   编辑 `CMakeUserPresets.json`，设置你的路径：
-   ```json
-   {
-     "name": "windows-msvc-user",
-     "environment": {
-       "VCPKG_ROOT": "D:\\tools\\vcpkg",
-       "QTDIR": "C:\\Qt\\6.10.1\\msvc2019_64"
-     }
-   }
+   复制示例文件 `CMakeUserPresets.json.example` 为 `CMakeUserPresets.json`，并改其中的路径：
+   ```powershell
+   Copy-Item CMakeUserPresets.json.example CMakeUserPresets.json
+   # 然后编辑 CMakeUserPresets.json 中的 VCPKG_ROOT / QTDIR 为本机路径
    ```
 
    然后执行：

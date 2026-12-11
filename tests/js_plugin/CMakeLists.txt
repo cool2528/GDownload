@@ -36,3 +36,9 @@ target_include_directories(plugin_config_test PRIVATE
 set_target_properties(plugin_config_test PROPERTIES FOLDER "Tests")
 register_target(plugin_config_test)
 
+# plugin_config_test 无网络、自带临时目录、可经 ctest 运行（此前只编译不执行，等于没测）。
+# js_plugin_smoke / market_smoke 是需要真实插件目录、URL 及网络的手工联调宿主，
+# 不注册为 ctest（传空参会直接返回 2），仅供本地手动运行。
+add_test(NAME JsPluginConfigTests COMMAND plugin_config_test)
+set_tests_properties(JsPluginConfigTests PROPERTIES TIMEOUT 120)
+

@@ -37,14 +37,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
           fetch-tags: true
           submodules: recursive
 
       - name: Setup Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
         with:
           version: 6.10.1
           arch: win64_msvc2022_64
@@ -70,7 +70,7 @@ jobs:
       # 10GB 仓库共享配额下把 vcpkg-* 大缓存 LRU 逐出(v2.2.1 发版实测), 导致
       # 发版构建全量冷编。/Z7(Embedded)与 CMP0141 设置保留, 与历史构建保持一致
       - name: Setup MSVC Developer Command Prompt
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
         with:
           arch: x64
 
@@ -90,7 +90,7 @@ jobs:
 
       - name: Upload QML UI artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: qml-ui-${{ github.run_id }}
           path: build/test_artifacts/qml_ui

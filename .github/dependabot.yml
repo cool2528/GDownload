@@ -1,0 +1,7 @@
+# Keep SHA-pinned GitHub Actions up to date via weekly PRs.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

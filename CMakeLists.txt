@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.18)
+cmake_minimum_required(VERSION 3.21)
 
 # 在项目根目录的 CMakeLists.txt 开始处添加
 set_property(GLOBAL PROPERTY PROJECT_TARGETS "")
@@ -419,14 +419,25 @@ elseif(UNIX AND NOT APPLE)
         DESTINATION ${APP_LIB_DIR}
     )
 
-    # 复制 aria2c文件和配置文件
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/extra/linux/$<IF:$<STREQUAL:${CMAKE_SYSTEM_PROCESSOR},x86_64>,x64,arm64>/engine/
-        DESTINATION ${APP_BIN_DIR}/engine
-        FILE_PERMISSIONS
-        OWNER_READ OWNER_WRITE OWNER_EXECUTE
-        GROUP_READ GROUP_EXECUTE
-        WORLD_READ WORLD_EXECUTE
-    )
+    # 复制 aria2c文件和配置文件（仓库仅内置 x86_64 版 aria2c；其它架构无内置二进制时明确告警跳过，
+    # 而不是在 install 期因目录不存在直接报错）
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+        set(_gdl_linux_engine_arch "x64")
+    else()
+        set(_gdl_linux_engine_arch "arm64")
+    endif()
+    set(_gdl_linux_engine_dir "${CMAKE_SOURCE_DIR}/extra/linux/${_gdl_linux_engine_arch}/engine")
+    if(EXISTS "${_gdl_linux_engine_dir}")
+        install(DIRECTORY ${_gdl_linux_engine_dir}
+            DESTINATION ${APP_BIN_DIR}/engine
+            FILE_PERMISSIONS
+            OWNER_READ OWNER_WRITE OWNER_EXECUTE
+            GROUP_READ GROUP_EXECUTE
+            WORLD_READ WORLD_EXECUTE
+        )
+    else()
+        message(WARNING "No bundled aria2c for this Linux architecture (${_gdl_linux_engine_dir}); the installed app will not include an engine binary")
+    endif()
     # 内置 JS 插件（应用从 <appdir>/plugins 加载）；demo-httpbin 不随包分发
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/plugins/ DESTINATION ${APP_BIN_DIR}/plugins
         PATTERN "demo-httpbin" EXCLUDE)

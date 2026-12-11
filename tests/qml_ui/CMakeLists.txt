@@ -114,7 +114,9 @@ add_custom_target(qml_ui_test_binaries
         qml_ui_tst_navigation
         qml_ui_tst_design_system_contract
         qml_ui_tst_surface_contract
-        qml_ui_tst_aurora_input_controls_contract)
+        qml_ui_tst_aurora_input_controls_contract
+        qml_ui_tst_aurora_icon_contract
+        qml_ui_tst_ed2k_center)
 
 # 一键跑全部 qml_ui 测试的便利目标
 add_custom_target(run_qml_ui_tests

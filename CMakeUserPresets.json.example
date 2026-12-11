@@ -1,0 +1,93 @@
+{
+    "version": 3,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 21,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "windows-msvc-user",
+            "inherits": "windows-msvc",
+            "environment": {
+                "VCPKG_ROOT": "D:\\tools\\vcpkg",
+                "QTDIR": "C:\\Qt\\6.10.1\\msvc2019_64"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "osx-arm64-user",
+            "inherits": "osx-arm64",
+            "environment": {
+                "VCPKG_ROOT": "/path/to/vcpkg",
+                "QTDIR": "/path/to/Qt/6.10.1/macos"
+            }
+        },
+        {
+            "name": "osx-x64-user",
+            "inherits": "osx-x64",
+            "environment": {
+                "VCPKG_ROOT": "/path/to/vcpkg",
+                "QTDIR": "/path/to/Qt/6.10.1/macos"
+            }
+        },
+        {
+            "name": "osx-universal-user",
+            "inherits": "osx-universal",
+            "environment": {
+                "VCPKG_ROOT": "/path/to/vcpkg",
+                "QTDIR": "/path/to/Qt/6.10.1/macos"
+            }
+        },
+        {
+            "name": "ubuntu-amd64-user",
+            "inherits": "ubuntu-amd64",
+            "environment": {
+                "VCPKG_ROOT": "/home/yourname/vcpkg",
+                "QTDIR": "/home/yourname/Qt/6.10.1/gcc_64"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "windows-debug-user",
+            "configurePreset": "windows-msvc-user",
+            "configuration": "Debug"
+        },
+        {
+            "name": "osx-arm64-debug-user",
+            "configurePreset": "osx-arm64-user"
+        },
+        {
+            "name": "osx-x64-debug-user",
+            "configurePreset": "osx-x64-user"
+        },
+        {
+            "name": "osx-universal-debug-user",
+            "configurePreset": "osx-universal-user"
+        },
+        {
+            "name": "linux-debug-user",
+            "configurePreset": "ubuntu-amd64-user"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "windows-debug-user",
+            "configurePreset": "windows-msvc-user",
+            "configuration": "Debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "linux-debug-user",
+            "configurePreset": "ubuntu-amd64-user",
+            "output": {
+                "outputOnFailure": true
+            }
+        }
+    ]
+}
