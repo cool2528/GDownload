@@ -1,9 +1,9 @@
 ; *** Inno Setup version 6.5.0+ Chinese Traditional messages ***
-; Name: GoneTone, ***REMOVED***
+; Name: GoneTone
 ;
-; Based on translations by: Anbang LI, ***REMOVED***
-; Based on translations by: Enfong Tsao, ***REMOVED***
-; Based on 5.5.3+ translations by Samuel Lee, Email: ***REMOVED***
+; Based on translations by: Anbang LI
+; Based on translations by: Enfong Tsao
+; Based on 5.5.3+ translations by Samuel Lee
 ; Translation based on network resource
 ;
 ; Note: When translating this text, do not add periods (.) to the end of

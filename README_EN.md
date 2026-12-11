@@ -240,7 +240,7 @@ GDownload is licensed under the [GNU Affero General Public License v3.0](LICENSE
 - ⚠️ If you distribute a modified version, or offer this software (or a modified version) as a network service, you must make the complete source code available under the same license
 - ⚠️ Original copyright notices and the license text must be preserved
 
-For use outside the terms of AGPL-3.0 (e.g., closed-source integration, or commercial scenarios where server-side code cannot be published), please contact the author via [Issues](https://github.com/cool2528/GDownload/issues) or ***REMOVED*** to discuss a commercial license.
+For use outside the terms of AGPL-3.0 (e.g., closed-source integration, or commercial scenarios where server-side code cannot be published), please contact the author via [Issues](https://github.com/cool2528/GDownload/issues) to discuss a commercial license.
 
 > Note: Historical releases up to and including v1.0.8 remain governed by the Apache License 2.0 they shipped with; versions after that are licensed under AGPL-3.0.
 

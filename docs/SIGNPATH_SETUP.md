@@ -125,7 +125,7 @@
   > A modern cross-platform download manager built with C++20 and Qt 6, supporting HTTP/HTTPS/FTP/BitTorrent/Metalink, a plugin architecture, and cross-platform auto-update. Windows installers are built and published automatically via GitHub Actions, but they are currently unsigned, so users face SmartScreen warnings.
 - **Why do you need code signing / Anything else**:
   > To provide users a verifiable link between the GitHub repository and the published Windows binaries, and to eliminate unsigned-installer warnings. The repository already implements a Code signing policy page, per-file version metadata, and a two-stage signing workflow (inner binaries + installer) ready for SignPath integration.
-- **联系邮箱**: ***REMOVED***
+- **联系邮箱**: 项目负责人的邮箱（申请时填写，勿写入仓库）
 
 提交后等待基金会审核（无官方时限，社区经验数天至数周）。期间**仓库侧改造可先行合并**，不影响现有发版。
 

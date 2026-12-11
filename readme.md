@@ -240,7 +240,7 @@ GDownload 使用 [GNU Affero General Public License v3.0](LICENSE.txt)（AGPL-3.
 - ⚠️ 分发修改版，或将本软件（及其修改版）作为网络服务对外提供时，必须以相同协议开放完整源代码
 - ⚠️ 必须保留原有版权声明和协议文本
 
-如需在 AGPL-3.0 条款之外使用本项目（例如闭源集成、不希望公开服务端源码的商业场景），请通过 [Issues](https://github.com/cool2528/GDownload/issues) 或邮箱 ***REMOVED*** 联系作者洽谈商业授权。
+如需在 AGPL-3.0 条款之外使用本项目（例如闭源集成、不希望公开服务端源码的商业场景），请通过 [Issues](https://github.com/cool2528/GDownload/issues) 联系作者洽谈商业授权。
 
 > 说明：v1.0.8 及更早的历史发布版本仍适用其发布时随附的 Apache License 2.0；自此之后的版本适用 AGPL-3.0。
 
